@@ -1,0 +1,30 @@
+{
+  // The server for shared accounts. See the README. It answers on workers.dev. A domain can be added as a second address
+  // ("routes") later, but this one must stay on: every app that was built with it keeps using it.
+  "name": "pairwren-relay",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  // Off on purpose: no request logs at all. New Workers have them on.
+  "observability": { "enabled": false, "logs": { "enabled": false, "invocation_logs": false }, "traces": { "enabled": false } },
+  "send_metrics": false,
+  "workers_dev": true,
+  "preview_urls": false,
+  "durable_objects": { "bindings": [{ "name": "PLACES", "class_name": "Place" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Place"] }],
+  // Per internet address and minute. A home can hold several phones, and a first upload is many requests.
+  "ratelimits": [
+    { "name": "VISITS", "namespace_id": "1001", "simple": { "limit": 600, "period": 60 } },
+    { "name": "NEW", "namespace_id": "1002", "simple": { "limit": 10, "period": 60 } }
+  ],
+  "env": {
+    // Only for "npm run dev" on a computer.
+    "dev": {
+      "vars": { "REGION": "none" },
+      "durable_objects": { "bindings": [{ "name": "PLACES", "class_name": "Place" }] },
+      "ratelimits": [
+        { "name": "VISITS", "namespace_id": "1001", "simple": { "limit": 600, "period": 60 } },
+        { "name": "NEW", "namespace_id": "1002", "simple": { "limit": 10, "period": 60 } }
+      ]
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "pairwren-relay",
+  "private": true,
+  "type": "module",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "scripts": {
+    "dev": "wrangler dev --env dev",
+    "typecheck": "tsc --noEmit",
+    "deploy": "wrangler deploy --env=\"\""
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261225.1",
+    "typescript": "~6.0.3",
+    "wrangler": "^4.177.0"
+  }
+}

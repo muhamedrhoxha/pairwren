@@ -1,6 +1,7 @@
 # Pairwren - project notes
 
-Simple Android and iOS app for a shared (joint) account. Accounts are kept only **on the phone**, in encrypted SQLite. There is no server.
+Simple Android and iOS app for a shared (joint) account. Accounts are kept **on the phone**, in encrypted SQLite.
+Only accounts that someone shares go through a server (`relay/`), which holds encrypted records it cannot read. All others never touch it.
 An optional backup goes to a hidden folder of the user's own Google Drive, encrypted so that neither Google nor the makers of the app can read it.
 Goal: as close to zero user data as possible. No analytics, ads or crash trackers.
 Keep it minimal: no categories, budgets, charts, bank connections, receipt photos or reminders. The app is in English only.
@@ -11,9 +12,18 @@ Expo SDK 58, React Native, TypeScript. README.md covers setup, builds and the sh
 - Hidden people (from an import) do not count towards the total.
 - A backup leaves the phone only encrypted. Never send a name, an amount, the key or the recovery code, also not as a file name or in Drive metadata.
 - The format in `src/envelope.ts` is permanent once people have backups: a new way to open one (a passkey) is a new slot, not a new format.
+- Sharing: the key of an account travels only in the QR code. The server never gets a key, a name, an amount or a permanent id, and keeps no logs.
+  Never add a log line, analytics or a readable field to a request.
+- The format of a shared record (`src/share.ts`) is permanent once people share: a phone with an older app must understand it, or see a higher `v` and stop.
+- Merging must give the same result on every phone in any order: only the stamp decides. A phone writes to the server only after it has read everything there (`after = head`).
+- Every change to an account in `src/phoneStore.ts` calls `touch`, or the other phones never hear of it. A deleted entry in a shared account stays as an empty row with `gone`.
+- A shared record that cannot be read stops the sync with a message. Never skip it: money would be missing without anyone knowing.
+- The tables in `SHARE_TABLES` hold keys and are never part of a backup. A restored account is separate and not shared.
+- The server address (`EXPO_PUBLIC_RELAY_URL`) is built into the app: it must keep answering as long as anyone uses that version. A new address is added beside it.
+- `quietScanner` in `app.config.ts` takes out the part of Google's QR scanner that sends usage statistics. Check it again when `expo-camera` is updated.
 - Each phone writes its own file in Drive, so two phones with one Google account never write over each other. A phone without accounts sends nothing.
 - Do not call `revokeAccess`: Google deletes the hidden folder when the app is disconnected, with the backups of the user's other phones.
-- `changes` in the settings table grows in the same transaction as every change. It decides whether a backup is out of date, so every write goes through `change` in `src/phoneStore.ts`.
+- `changes` in the settings table grows in the same transaction as every change. It decides whether a backup is out of date, so every write to an account goes through `change` in `src/phoneStore.ts`, or `take` in `src/shareStore.ts` for what other phones sent.
 - An uploaded backup counts only when Google returns the same size and MD5.
 - The phone database opens only with SQLCipher and its key in the secure store (`src/phone.ts`). Never replace a missing key while the
   database exists, and never delete a database that cannot be opened: it is set aside, and its key is kept. The key is not tied to a fingerprint, because

@@ -20,16 +20,20 @@ import { backUpFile, copyBytes, openPhone, restoreBytes, restoreFile, startFresh
 import { Listed, PhoneStore } from './src/phoneStore';
 import { hidePreview } from './src/preview';
 import { applyRegion, homeCurrency } from './src/region';
+import { canShare, relay } from './src/relay';
 import { DriveActions, Settings } from './src/Settings';
+import { invite, join, Joining, leave as leaveShare, readInvite, removePhone, startSharing, sync } from './src/share';
+import type { Status } from './src/shareStore';
+import type { ShareActions } from './src/Sharing';
 import type { Store } from './src/store';
 import { errors, t } from './src/strings';
 import { Button, Covered, MAX, Notice, T, useTheme } from './src/ui';
 import { writeXlsx } from './src/writeXlsx';
 import { readXlsx } from './src/xlsx';
 
-/** Kept in the encrypted database. started: the first screen was passed. current: the open account. lastBackup: the last backup file. */
-type Saved = { started: boolean; lock: boolean; lastBackup: number | null; showHidden: boolean; current: string | null; lastPerson: number | null };
-const EMPTY: Saved = { started: false, lock: true, lastBackup: null, showHidden: false, current: null, lastPerson: null };
+/** Kept in the encrypted database. started: the first screen was passed. current: the open account. lastBackup: the last backup file. phoneName: what others see in a shared account. */
+type Saved = { started: boolean; lock: boolean; lastBackup: number | null; showHidden: boolean; current: string | null; lastPerson: number | null; phoneName: string };
+const EMPTY: Saved = { started: false, lock: true, lastBackup: null, showHidden: false, current: null, lastPerson: null, phoneName: '' };
 const KEY = 'app';
 const DRIVE = 'drive';
 const web = Platform.OS === 'web'; // the web build only runs the demo
@@ -37,6 +41,7 @@ applyRegion();
 hidePreview();
 const LOCK_AFTER = 60_000; // short trips to another app do not ask again
 const BACKUP_AFTER = 20_000; // several changes in a row make one backup
+const SYNC_EVERY = 15_000; // shared accounts, while the app is open
 const TOO_OLD = 7 * 864e5; // a backup that has failed for so long is worth a message outside Settings
 
 export default function App() {
@@ -63,6 +68,13 @@ function Root() {
   const driveNow = useRef<Backup | null>(null); // the same as drive, for work that outlives a render
   const driveWork = useRef<Promise<unknown>>(Promise.resolve());
   const leftAt = useRef(0);
+  const [shared, setShared] = useState<Status | null>(null); // of the open account
+  const [shareFailed, setShareFailed] = useState<Record<string, string>>({}); // by account: why its last sync did not work
+  const [ended, setEnded] = useState<string[]>([]); // accounts another phone removed this one from, since the app started
+  const shareWork = useRef<Promise<unknown>>(Promise.resolve());
+  const joining = useRef<{ code: string; as: Joining } | null>(null);
+  const openId = useRef<string | null>(null); // the open account, for work that outlives a render
+  openId.current = book?.id ?? null;
 
   const store = demo ?? phone!;
   const explain = (e: unknown) => {
@@ -91,6 +103,58 @@ function Root() {
     const made = demoStore(homeCurrency());
     setDemo(made);
     refresh(DEMO_ID, made);
+  };
+
+  /** One at a time, so a removal never crosses a sync that is on its way. */
+  const aloneShare = <R,>(work: () => Promise<R>): Promise<R> => {
+    const mine = shareWork.current.then(work, work);
+    shareWork.current = mine.catch(() => {});
+    return mine;
+  };
+  const tools = { relay, crypto, store: phone?.sharing! };
+  const showShared = async (id: string | null) => {
+    const s = id && phone && id !== DEMO_ID ? await phone.sharing.status(id) : null;
+    if (openId.current === id) setShared(s);
+  };
+  /** Sends and fetches changes of every shared account. Only accounts that are shared reach the server. */
+  const syncAll = () => aloneShare(async () => {
+    if (!phone || !canShare) return;
+    for (const id of await phone.sharing.list()) {
+      let failed = '';
+      try {
+        const now = await sync(tools, id);
+        if (now === 'ended') setEnded((old) => [...old, id]);
+        // Only the numbers are read again: a form that is open keeps what was typed.
+        if (now === 'changed' && openId.current === id) { const b = await phone.load(id); if (openId.current === id) setBook(b); }
+      } catch (e) { failed = explain(e); }
+      setShareFailed((old) => (old[id] ?? '') === failed ? old : { ...old, [id]: failed });
+    }
+    await showShared(openId.current);
+  }).catch(() => {});
+  const syncNow = useRef(syncAll);
+  syncNow.current = syncAll;
+  useEffect(() => {
+    if (!ready || !phone || !canShare) return;
+    syncNow.current();
+    const timer = setInterval(() => { if (AppState.currentState === 'active') syncNow.current(); }, SYNC_EVERY);
+    return () => clearInterval(timer);
+  }, [ready, phone]);
+  useEffect(() => { setShared(null); showShared(book?.id ?? null).catch(() => {}); }, [book?.id]);
+  const shareActions: ShareActions = {
+    status: shared, phoneName: saved.phoneName,
+    invite: async (phoneName) => {
+      const id = book!.id;
+      const got = await read(() => aloneShare(async () => {
+        if (!(await phone!.sharing.get(id))) await startSharing(tools, id, phoneName);
+        patch({ phoneName });
+        return { ok: await invite(tools, id) };
+      }));
+      await showShared(id);
+      return got;
+    },
+    look: () => syncNow.current(),
+    remove: async (uid) => { const id = book!.id; const m = await attempt(() => aloneShare(() => removePhone(tools, id, uid))); await showShared(id); return m; },
+    leave: async () => { const id = book!.id; const m = await attempt(() => aloneShare(() => leaveShare(tools, id))); await showShared(id); return m; },
   };
 
   /** One thing at a time, so turning the backup off never crosses a backup that is on its way. */
@@ -153,6 +217,7 @@ function Root() {
       leftAt.current = 0;
       if (away > LOCK_AFTER && saved.lock && saved.started && !demo) setLocked(true);
       if (driveOn) backUp();
+      if (ready) syncNow.current();
     });
     return () => sub.remove();
   });
@@ -176,6 +241,7 @@ function Root() {
     }
     setForm(null);
     if (book) await refresh(book.id);
+    if (!demo) syncNow.current();
     return '';
   };
 
@@ -243,6 +309,15 @@ function Root() {
         await restoreBytes(phone!, got.data, got.backup.key);
         listPhone();
         if (!driveNow.current) await keepDrive(got.backup);
+      })}
+      phoneName={saved.phoneName} onJoin={!canShare ? null : (code, phoneName) => attempt(async () => {
+        // The same code again is another try of the same phone, which the server allows.
+        if (joining.current?.code !== code) joining.current = { code, as: readInvite(crypto, code) };
+        const id = await aloneShare(() => join(tools, joining.current!.as, phoneName));
+        joining.current = null;
+        patch({ phoneName });
+        show(await phone!.load(id));
+        setNotice('');
       })} /></>;
 
     const person = book.people.find((p) => p.id === personId);
@@ -251,10 +326,14 @@ function Root() {
     const add = (kind: 'in' | 'out') => setForm({ kind, person: person ?? choices.find((p) => p.id === saved.lastPerson) ?? choices[0] });
     const exportThese = (people: Person[]) => attempt(() => shareXlsx(book.title, writeXlsx(people)));
     const stale = driveOn && driveFailed && Date.now() - (drive.at ?? 0) > TOO_OLD ? `${t.driveFails} ${driveFailed}` : '';
+    const failed = shareFailed[book.id];
+    // Without a connection there is nothing to say, unless something is waiting to be sent.
+    const waiting = shared && failed ? (shared.unsent ? `${shared.unsent} ${shared.unsent === 1 ? t.unsentOne : t.unsent} ${failed}` : failed === errors.network || failed === errors.sharebusy ? '' : failed) : '';
+    const told = notice || (ended.includes(book.id) && !shared ? errors.removed : '') || waiting || stale;
     return (
       <>
         <StatusBar style="light" />
-        <Ledger key={personId ?? 'home'} book={book} person={person} showHidden={saved.showHidden} notice={notice || stale} period={period} setPeriod={setPeriod}
+        <Ledger key={personId ?? 'home'} book={book} person={person} showHidden={saved.showHidden} notice={told} period={period} setPeriod={setPeriod}
           onExport={async (people) => { const m = await exportThese(people); if (m) setNotice(m); }}
           onBack={() => setPersonId(null)} onPerson={(p) => setPersonId(p.id)} onAdd={add}
           onSettings={async () => setSettings({ canLock: await canLock().catch(() => false) })}
@@ -265,11 +344,16 @@ function Root() {
         {settings && <Settings demo={!!demo} currency={book.currency} onCurrency={(code) => change(() => store.setCurrency(book, code))} hasHidden={book.people.some((p) => p.hidden)}
           showHidden={saved.showHidden} setShowHidden={(showHidden) => patch({ showHidden })}
           lock={settings.canLock ? saved.lock : null} setLock={async (lock) => { if (await unlock().catch(() => false)) patch({ lock }); }}
-          drive={driveActions} lastFile={saved.lastBackup}
+          drive={driveActions} share={canShare && !demo ? shareActions : null} lastFile={saved.lastBackup}
           onAddPerson={async (name) => { const m = await change(() => store.addPerson(book, name)); if (!m) setSettings(null); return m; }}
           onExport={() => exportThese(book.people)}
           onBackUpFile={(password) => attempt(() => backUpFile(phone!, password))} onFileSaved={() => patch({ lastBackup: todaySerial() })}
-          onDeleteBook={() => attempt(async () => { await phone!.removeBook(book.id); switchBook(); })}
+          onDeleteBook={() => attempt(async () => {
+            // Without a connection the others keep this phone in their list, and can remove it there.
+            if (shared) await aloneShare(() => leaveShare(tools, book.id)).catch(() => {});
+            await aloneShare(() => phone!.removeBook(book.id));
+            switchBook();
+          })}
           onSwitch={switchBook} onClose={() => setSettings(null)} />}
       </>
     );
