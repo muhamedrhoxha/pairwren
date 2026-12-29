@@ -8,6 +8,9 @@ import { t } from './strings';
 import type { Draft, Entry, Person } from './book';
 import { Button, Chip, Field, Notice, Sheet } from './ui';
 
+/** More than a cell of a spreadsheet can hold, so an imported text is never cut. A shared record has room for it. */
+const LONGEST_NOTE = 40_000;
+
 export type FormTarget = { person: Person; entry?: Entry; kind: 'in' | 'out' };
 
 export function EntryForm({ target, people, currency, onClose, onSave, onDelete }: {
@@ -70,7 +73,7 @@ export function EntryForm({ target, people, currency, onClose, onSave, onDelete 
         <Button label="‹" tone="plain" onPress={() => step(-1)} />
         <Button label="›" tone="plain" onPress={() => step(1)} />
       </View>
-      <Field ref={noteField} label={t.note} value={note} onChangeText={(s) => { setNote(s); setTyping(true); }} placeholder={t.notePh} onSubmitEditing={save} returnKeyType="done" />
+      <Field ref={noteField} label={t.note} value={note} onChangeText={(s) => { setNote(s); setTyping(true); }} maxLength={LONGEST_NOTE} placeholder={t.notePh} onSubmitEditing={save} returnKeyType="done" />
       {ideas.length > 0 && (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: -6 }}>
           {ideas.map((s) => <Chip key={s} label={s} onPress={() => { setNote(s); setTyping(false); }} />)}

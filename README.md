@@ -77,6 +77,7 @@ Changes are sent right away, and fetched when the app opens and every 15 seconds
   so the removed phone cannot follow. It keeps what it already had.
 - **What the server can see**: random ids, how many phones and records an account has, when they change and their padded size, and the IP address while it answers.
   It keeps no request logs. It deletes an account when the last phone leaves, or after 12 months without contact. The phones keep theirs, and send it again when used.
+  After a removal, the old place keeps only the locked way to the new one, without an end, for a phone that was away for long.
 - A restored backup is a separate account that is not shared. Scan a new code to join again.
 
 ### The server

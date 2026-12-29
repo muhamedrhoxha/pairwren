@@ -29,7 +29,7 @@ export type ShareStore = {
   phones: (account: string) => Promise<Phone[]>;
   start: (account: string, share: Share, me: Phone) => Promise<void>;
   /** Adds an account that another phone shares. Returns its id on this phone. */
-  join: (share: Share, recs: Rec[], me: Phone) => Promise<string>;
+  join: (share: Share, recs: Rec[]) => Promise<string>;
   /** Changes that the server does not have yet, people before their entries. */
   unsent: (account: string, most: number) => Promise<Rec[]>;
   everything: (account: string) => Promise<Rec[]>;
@@ -41,8 +41,6 @@ export type ShareStore = {
   move: (account: string, to: Pick<Share, 'place' | 'key' | 'token' | 'epoch' | 'after'>, recs?: Rec[]) => Promise<void>;
   /** A stamp for a change made now. */
   stamp: (account: string) => Promise<string>;
-  /** Says that this phone leaves. */
-  leaving: (account: string) => Promise<void>;
   /** The account stays on this phone, no longer shared. */
   end: (account: string) => Promise<void>;
 };
@@ -56,6 +54,7 @@ export const SHARE_TABLES = {
 /** The title and the currency are one record in each account. */
 const ACCOUNT = 'account';
 const DIGITS = 15;
+export const stampOf = (ms: number, me: string) => `${String(ms).padStart(DIGITS, '0')}-${me.slice(0, 8)}`;
 export const isStamp = (s: unknown): s is string => typeof s === 'string' && (s === '' || /^\d{15}-[0-9a-f]{8}$/.test(s));
 
 export function shareStore({ db, alone, together, count, newAccount }: {
@@ -69,7 +68,7 @@ export function shareStore({ db, alone, together, count, newAccount }: {
   const next = async (me: string) => {
     const ms = Math.max(Date.now(), (await clock()) + 1);
     await setClock(ms);
-    return `${String(ms).padStart(DIGITS, '0')}-${me.slice(0, 8)}`;
+    return stampOf(ms, me);
   };
   const wait = (account: string, uid: string, kind: Kind, stamp: string) =>
     db.run('INSERT OR REPLACE INTO unsent (account, uid, kind, stamp) VALUES (?, ?, ?, ?)', [account, uid, kind, stamp]);
@@ -179,7 +178,7 @@ export function shareStore({ db, alone, together, count, newAccount }: {
       await introduce(account, me);
       await waitForAll(account);
     }),
-    join: (share, recs, me) => together(async () => {
+    join: (share, recs) => together(async () => {
       if (!recs.some((r) => r.kind === 'account')) throw new AppError('notfound');
       const account = newAccount();
       await db.run("INSERT INTO accounts (id, title, stamp) VALUES (?, '', '')", [account]);
@@ -187,7 +186,6 @@ export function shareStore({ db, alone, together, count, newAccount }: {
       const first = recs.find((r) => r.kind === 'account')!;
       await write(account, first); // it may have no stamp, which never wins over what is there
       await take(account, recs);
-      await introduce(account, me);
       await count();
       return account;
     }),
@@ -218,12 +216,6 @@ export function shareStore({ db, alone, together, count, newAccount }: {
       await setPlace(account, to.epoch, to.after);
     }),
     stamp: (account) => together(async () => next((await mustShare(account)).me)),
-    leaving: (account) => together(async () => {
-      const { me } = await mustShare(account);
-      const stamp = await next(me);
-      await write(account, { kind: 'phone', uid: me, stamp, gone: true, data: {} });
-      await wait(account, me, 'phone', stamp);
-    }),
     end: (account) => together(async () => {
       await forget(account);
       await db.run('DELETE FROM entries WHERE gone = 1 AND person IN (SELECT id FROM people WHERE account = ?)', [account]);

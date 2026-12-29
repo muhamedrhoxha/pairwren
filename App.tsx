@@ -73,6 +73,8 @@ function Root() {
   const [ended, setEnded] = useState<string[]>([]); // accounts another phone removed this one from, since the app started
   const shareWork = useRef<Promise<unknown>>(Promise.resolve());
   const joining = useRef<{ code: string; as: Joining } | null>(null);
+  const syncWaiting = useRef<Promise<void> | null>(null);
+  const shownChanges = useRef(-1); // how many changes were saved when the open account was last read for showArrived
   const openId = useRef<string | null>(null); // the open account, for work that outlives a render
   openId.current = book?.id ?? null;
 
@@ -116,21 +118,43 @@ function Root() {
     const s = id && phone && id !== DEMO_ID ? await phone.sharing.status(id) : null;
     if (openId.current === id) setShared(s);
   };
+  /**
+   * Shows what other phones changed. After all work with the server, also when it failed: something may have arrived before that,
+   * and saving an old number again would undo it. A form that is open keeps what was typed.
+   */
+  const showArrived = async () => {
+    const id = openId.current;
+    if (!phone || !id || id === DEMO_ID) return;
+    const n = await phone.changes();
+    if (n !== shownChanges.current) {
+      const b = await phone.load(id);
+      if (openId.current !== id) return; // another account was opened meanwhile, and it reads its own numbers
+      setBook(b);
+      shownChanges.current = n;
+    }
+    await showShared(id);
+  };
+  /** Work with the server for the open account. */
+  const withServer = <R,>(work: () => Promise<R>) => aloneShare(work).finally(() => showArrived().catch(() => {}));
   /** Sends and fetches changes of every shared account. Only accounts that are shared reach the server. */
-  const syncAll = () => aloneShare(async () => {
+  const syncAll = () => {
+    // One that has not started yet will do for this call too. Otherwise they pile up on a slow connection.
+    if (syncWaiting.current) return syncWaiting.current;
+    const mine = aloneShare(async () => { syncWaiting.current = null; await syncEach(); }).catch(() => {});
+    syncWaiting.current = mine;
+    return mine;
+  };
+  const syncEach = async () => {
     if (!phone || !canShare) return;
     for (const id of await phone.sharing.list()) {
       let failed = '';
       try {
-        const now = await sync(tools, id);
-        if (now === 'ended') setEnded((old) => [...old, id]);
-        // Only the numbers are read again: a form that is open keeps what was typed.
-        if (now === 'changed' && openId.current === id) { const b = await phone.load(id); if (openId.current === id) setBook(b); }
+        if ((await sync(tools, id)) === 'ended') setEnded((old) => [...old, id]);
       } catch (e) { failed = explain(e); }
       setShareFailed((old) => (old[id] ?? '') === failed ? old : { ...old, [id]: failed });
     }
-    await showShared(openId.current);
-  }).catch(() => {});
+    await showArrived();
+  };
   const syncNow = useRef(syncAll);
   syncNow.current = syncAll;
   useEffect(() => {
@@ -142,19 +166,21 @@ function Root() {
   useEffect(() => { setShared(null); showShared(book?.id ?? null).catch(() => {}); }, [book?.id]);
   const shareActions: ShareActions = {
     status: shared, phoneName: saved.phoneName,
-    invite: async (phoneName) => {
+    invite: (phoneName) => {
       const id = book!.id;
-      const got = await read(() => aloneShare(async () => {
-        if (!(await phone!.sharing.get(id))) await startSharing(tools, id, phoneName);
+      return read(() => withServer(async () => {
+        if (!(await phone!.sharing.get(id))) {
+          await startSharing(tools, id, phoneName);
+          setEnded((old) => old.filter((x) => x !== id));
+        }
         patch({ phoneName });
-        return { ok: await invite(tools, id) };
+        const ok = await invite(tools, id);
+        return { ok, phones: (await phone!.sharing.phones(id)).map((p) => p.uid) };
       }));
-      await showShared(id);
-      return got;
     },
     look: () => syncNow.current(),
-    remove: async (uid) => { const id = book!.id; const m = await attempt(() => aloneShare(() => removePhone(tools, id, uid))); await showShared(id); return m; },
-    leave: async () => { const id = book!.id; const m = await attempt(() => aloneShare(() => leaveShare(tools, id))); await showShared(id); return m; },
+    remove: (uid) => { const id = book!.id; return attempt(() => withServer(() => removePhone(tools, id, uid))); },
+    leave: () => { const id = book!.id; return attempt(() => withServer(() => leaveShare(tools, id))); },
   };
 
   /** One thing at a time, so turning the backup off never crosses a backup that is on its way. */
