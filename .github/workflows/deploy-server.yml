@@ -1,0 +1,55 @@
+# Puts the server for shared accounts online when it changed on main. See "The server" in the README.
+name: Deploy the server
+on:
+  push:
+    branches: [main]
+    paths: ['relay/**', '.github/workflows/deploy-server.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: deploy-server # one at a time, and never stopped halfway
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Only main may use this environment, and only here are the secrets.
+    environment: production
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+      WRANGLER_HIDE_BANNER: 'true'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24 } # no cache: what goes online is installed fresh
+      - run: npm ci --ignore-scripts
+      - run: npm ci --ignore-scripts
+        working-directory: relay
+      - run: npm test
+      - run: npm run typecheck
+        working-directory: relay
+      - name: Deploy
+        working-directory: relay
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          # Only so that GitHub hides it in this public log, where Wrangler prints it.
+          RELAY_ADDRESS: ${{ secrets.RELAY_ADDRESS }}
+        run: |
+          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID RELAY_ADDRESS; do
+            if [ -z "${!name}" ]; then echo "::error::The secret $name is missing in the environment production"; exit 1; fi
+          done
+          npx wrangler deploy --env=""
+      - name: Check the server that is online now, with pretend phones and invented data
+        env:
+          RELAY_ADDRESS: ${{ secrets.RELAY_ADDRESS }}
+        run: |
+          # A new version takes a moment to reach every place.
+          for try in 1 2 3; do
+            sleep 10
+            if npx tsx test/server.ts "$RELAY_ADDRESS/v1"; then exit 0; fi
+          done
+          echo "::error::The new server is online but does not work. Go back with: cd relay && npx wrangler rollback"
+          exit 1

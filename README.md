@@ -91,6 +91,10 @@ Changes are sent right away, and fetched when the app opens and every 15 seconds
     npx wrangler login
     npm run deploy       # on the free workers.dev address of your account
 
+After the first time, GitHub does it: a change in `relay/` that reaches `main` is tested, deployed, and checked online (`.github/workflows/deploy-server.yml`).
+It needs three secrets in the GitHub environment `production`, which only `main` may use: `CLOUDFLARE_API_TOKEN` (permission: Workers Scripts, Edit),
+`CLOUDFLARE_ACCOUNT_ID`, and `RELAY_ADDRESS`, the address without `/v1`. `npx wrangler rollback` goes back to the version before.
+
 Put the address in `.env` as `EXPO_PUBLIC_RELAY_URL`. It is built into the app, so it must keep answering as long as
 anyone uses that version. The same server can get a second address later ("routes" in `wrangler.jsonc`). Without an address the app offers no sharing.
 
