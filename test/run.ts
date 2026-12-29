@@ -1,51 +1,48 @@
 import assert from 'node:assert/strict';
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
-import { DatabaseSync } from 'node:sqlite';
+import { createHash } from 'node:crypto';
 import { Backup, fetchBackup, newBackup, removeBackup, send } from '../src/backup';
 import { demoStore } from '../src/demo';
 import { Call, listBackups, MOST } from '../src/drive';
-import { codeSlot, Crypto, fromHex, newCode, openWithCode, pack, readCode, toHex, unpack } from '../src/envelope';
+import { codeSlot, fromHex, newCode, openWithCode, pack, readCode, toHex, unpack } from '../src/envelope';
 import { custom, inPeriod, matches, period, suggest } from '../src/find';
 import { currencyOf, findCurrencies, known } from '../src/currency';
 import { formatDate, formatMoney, parseDate, parseMoney, readDates, setMarks, toSerial, typed } from '../src/format';
 import { strToU8, zipSync } from 'fflate';
 import * as S from '../src/book';
-import { Db, phoneStore, setUp } from '../src/phoneStore';
+import { phoneStore, setUp } from '../src/phoneStore';
 import { writeXlsx } from '../src/writeXlsx';
 import { readXlsx } from '../src/xlsx';
+import { fails, memoryDb, nodeCrypto, oldDb } from './helpers';
+import { shareTests } from './share';
 
-const fails = (p: Promise<any>, code: string) => assert.rejects(p, (e: any) => e.code === code);
-
-/** The phone's SQL on Node's SQLite, without the encryption. */
-async function memoryDb() {
-  const d = new DatabaseSync(':memory:');
-  const db: Db = {
-    run: async (sql, args = []) => { const r = d.prepare(sql).run(...args); return { lastId: Number(r.lastInsertRowid), changes: Number(r.changes) }; },
-    all: async (sql, args = []) => d.prepare(sql).all(...args) as any[],
-  };
-  await setUp(db);
-  let n = 0;
-  return { db, store: phoneStore(db, () => `id${++n}`) };
-}
-
-/** Data and backups from before accounts had a currency: they were in euros. */
-async function versionOne(store: any) {
-  const old = async () => {
-    const { db } = await memoryDb();
-    await db.run('ALTER TABLE accounts DROP COLUMN currency');
-    await db.run("INSERT INTO accounts VALUES ('phone-1', 'V1')");
-    await db.run("INSERT INTO people (account, name, hidden) VALUES ('phone-1', 'A', 0)");
-    await db.run("INSERT INTO entries (person, a, b, c, d) VALUES (1, 5, '', 44432, 'x')");
-    await db.run('PRAGMA user_version = 1');
-    return db;
-  };
-  const made = await store.restore(await old());
-  const copy = await store.load(made[0].id);
-  assert.deepEqual([copy.currency, copy.people[0].balance], ['EUR', 5], 'a backup of version 1');
-  const db = await old();
-  await setUp(db); await setUp(db);
-  const up = await phoneStore(db, () => 'n').load('phone-1');
-  assert.deepEqual([up.currency, up.people[0].balance], ['EUR', 5], 'a database of version 1');
+/** Databases and backups made by older versions of the app. Version 1 had no currency: it was always euros. */
+async function oldVersions(store: any) {
+  for (const [version, currency] of [[1, 'EUR'], [2, 'USD']] as const) {
+    const look = async (from: any, id: string) => { const b = await from.load(id); return [b.title, b.currency, b.people.map((p: S.Person) => [p.name, p.hidden, p.entries.map((e) => e.raw)])]; };
+    const want = ['Old', currency, [['A', false, [[5, '', 44432, 'x'], ['', '7 euro', '', 'y']]], ['B', true, [[1.5, '', '', '']]]]];
+    const made = await store.restore((await oldDb(version)).db);
+    assert.deepEqual(await look(store, made[0].id), want, `a backup of version ${version}`);
+    await store.removeBook(made[0].id);
+    const { db } = await oldDb(version);
+    await setUp(db); await setUp(db);
+    const up = phoneStore(db, () => 'n');
+    assert.deepEqual(await look(up, 'phone-1'), want, `a database of version ${version}`);
+    assert.deepEqual([await up.getSetting('k'), await up.changes()], ['v', 4], 'the settings stay');
+    // Every record has an id of its own now, and the tables are laid out like new ones: a backup copies them column by column.
+    const ids = (await db.all('SELECT uid FROM people UNION ALL SELECT uid FROM entries')).map((r) => r.uid);
+    assert.ok(ids.length === 5 && new Set(ids).size === 5 && ids.every((x) => /^[0-9a-f]{32}$/.test(x)));
+    const fresh = (await memoryDb()).db;
+    for (const table of ['accounts', 'people', 'entries', 'shares', 'phones', 'unsent']) {
+      const columns = async (d: any) => (await d.all(`PRAGMA table_info(${table})`)).map((c: any) => [c.name, c.type, c.notnull, c.dflt_value]);
+      assert.deepEqual(await columns(db), await columns(fresh), table);
+    }
+    const [person] = (await up.load('phone-1')).people;
+    await up.add('phone-1', person, { kind: 'in', amount: 1, date: null, note: '' });
+    assert.equal((await up.load('phone-1')).people[0].balance, 6);
+  }
+  const { db } = await memoryDb();
+  await db.run('PRAGMA user_version = 4');
+  await fails(setUp(db), 'newer');
 }
 
 async function phoneTests(old: S.Book) {
@@ -109,9 +106,8 @@ async function phoneTests(old: S.Book) {
   assert.ok(S.sameTotals(await store.load(id), await store.load(made[0].id)));
   assert.equal(JSON.stringify(await store.load(id)), before);
   assert.deepEqual([(await store.load(made[0].id)).currency, (await store.load(made[1].id)).currency], ['USD', undefined]);
-  await versionOne(store);
-  assert.equal((await store.list()).length, 5);
-  await store.removeBook((await store.list())[4].id);
+  await oldVersions(store);
+  assert.equal((await store.list()).length, 4);
   await fails(store.restore((await memoryDb()).db), 'badbackup');
   // with every tab hidden the account would look empty
   const hidden = await store.create('Hidden', [{ name: 'A', hidden: true }, { name: 'B', hidden: true }]);
@@ -159,20 +155,6 @@ async function demoTests() {
   assert.equal(b.people[0].entries.at(-1)!.note, 'x');
 }
 
-const nodeCrypto: Crypto = {
-  random: (n) => new Uint8Array(randomBytes(n)),
-  sha256: async (b) => new Uint8Array(createHash('sha256').update(b).digest()),
-  seal: async (key, plain) => {
-    const nonce = randomBytes(12);
-    const x = createCipheriv('aes-256-gcm', key, nonce);
-    return new Uint8Array(Buffer.concat([nonce, x.update(plain), x.final(), x.getAuthTag()]));
-  },
-  open: async (key, sealed) => {
-    const x = createDecipheriv('aes-256-gcm', key, sealed.subarray(0, 12));
-    x.setAuthTag(sealed.subarray(-16));
-    return new Uint8Array(Buffer.concat([x.update(sealed.subarray(12, -16)), x.final()]));
-  },
-};
 const md5 = async (b: Uint8Array) => createHash('md5').update(b).digest('hex');
 
 /** The few Drive requests the app makes. broken: what the next upload does wrong. */
@@ -375,6 +357,7 @@ async function main() {
   assert.throws(() => readXlsx(zipSync({ 'a.xml': strToU8('<a/>') })), (e: any) => e.code === 'badfile');
   await phoneTests(old);
   findTests(old);
+  await shareTests();
   console.log('all tests passed');
 }
 main().catch((e) => { console.error(e); process.exit(1); });

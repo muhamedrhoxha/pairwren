@@ -20,7 +20,7 @@ export type Tab = { id: number; name: string; hidden: boolean; rows: unknown[][]
 export type NewPerson = { name: string; hidden?: boolean; rows?: unknown[][] };
 export type Draft = { kind: 'in' | 'out'; amount: number; date: number | null; note: string };
 
-export type ErrorCode = 'auth' | 'scope' | 'otheraccount' | 'full' | 'network' | 'busy' | 'notfound' | 'changed' | 'noledger' | 'duplicate' | 'badfile' | 'badbackup' | 'badpass' | 'badcode' | 'newer' | 'toobig' | 'nokey' | 'unknown';
+export type ErrorCode = 'auth' | 'scope' | 'otheraccount' | 'full' | 'network' | 'busy' | 'notfound' | 'changed' | 'noledger' | 'duplicate' | 'badfile' | 'badbackup' | 'badpass' | 'badcode' | 'newer' | 'toobig' | 'nokey' | 'sharebusy' | 'sharefull' | 'crowded' | 'badinvite' | 'already' | 'removed' | 'unknown';
 export class AppError extends Error {
   constructor(public code: ErrorCode, message: string = code) {
     super(message);

@@ -9,19 +9,22 @@ import { readCode } from './envelope';
 import { formatMoney, formatTime } from './format';
 import type { Listed } from './phoneStore';
 import { homeCurrency } from './region';
+import { JoinForm } from './Sharing';
 import { errors, t } from './strings';
 import { Button, Covered, Field, MAX, Notice, T, useTheme } from './ui';
 
-type Page = 'home' | 'new' | 'import' | 'restore';
+type Page = 'home' | 'new' | 'import' | 'restore' | 'join';
 export type InDrive = { email: string; list: Saved[] };
 
 /** The callbacks return '' when done or cancelled, or the message to show. A read returns null when the person cancelled. */
-export function Connect({ books, driveOn, onOpen, onCreate, onReadFile, onImport, onPickBackup, onRestoreFile, onListDrive, onRestoreDrive }: {
+export function Connect({ books, driveOn, onOpen, onCreate, onReadFile, onImport, onPickBackup, onRestoreFile, onListDrive, onRestoreDrive, phoneName, onJoin }: {
   books: Listed[]; driveOn: boolean; onOpen: (id: string) => Promise<string>;
   onCreate: (title: string, names: string[], currency: string) => Promise<string>;
   onReadFile: () => Promise<Book | string | null>; onImport: (title: string, from: Book, currency: string) => Promise<string>;
   onPickBackup: () => Promise<{ uri: string; name: string } | string | null>; onRestoreFile: (uri: string, password: string) => Promise<string>;
   onListDrive: (other: boolean) => Promise<InDrive | string | null>; onRestoreDrive: (email: string, file: string, code: string) => Promise<string>;
+  /** onJoin is null when there is no sharing */
+  phoneName: string; onJoin: ((code: string, phoneName: string) => Promise<string>) | null;
 }) {
   const c = useTheme();
   const pad = useSafeAreaInsets();
@@ -81,18 +84,19 @@ export function Connect({ books, driveOn, onOpen, onCreate, onReadFile, onImport
         </View>
       ))}
       {!!from.skipped?.length && <T size={15} dim>{`${t.skipped} ${from.skipped.join(', ')}`}</T>}
-      <Field label={t.namePh} value={title} onChangeText={setTitle} />
+      <Field label={t.namePh} value={title} onChangeText={setTitle} maxLength={200} />
       <CurrencyField value={currency} onChange={setCurrency} />
       <Button label={t.importDo} busy={busy === 'import'} onPress={() => (title.trim() ? run('import', () => onImport(title.trim(), from, currency)) : setError(t.needName))} />
       <Button label={t.cancel} tone="plain" onPress={back} />
     </>);
   if (page === 'new') return frame(t.createNew,
     <>
-      <Field label={t.namePh} value={title} onChangeText={setTitle} />
-      <Field label={t.peoplePh} value={names} onChangeText={setNames} placeholder="Emma, Lucas, Sofia" />
+      <Field label={t.namePh} value={title} onChangeText={setTitle} maxLength={200} />
+      <Field label={t.peoplePh} value={names} onChangeText={setNames} maxLength={2000} placeholder="Emma, Lucas, Sofia" />
       <CurrencyField value={currency} onChange={setCurrency} />
       <Button label={t.create} busy={busy === 'new'} onPress={create} />
     </>, back);
+  if (page === 'join' && onJoin) return frame(t.joinTitle, <JoinForm phoneName={phoneName} onJoin={onJoin} />, back);
   if (page === 'import') return frame(t.importTitle,
     <>
       <T size={15} dim>{t.importHelp}</T>
@@ -138,6 +142,7 @@ export function Connect({ books, driveOn, onOpen, onCreate, onReadFile, onImport
       ))}
       <View style={{ height: 4 }} />
       <Button label={t.createNew} onPress={() => go('new')} />
+      {onJoin && <Button label={t.joinTitle} tone="plain" onPress={() => go('join')} />}
       <Button label={t.importTitle} tone="plain" onPress={() => go('import')} />
       <Button label={t.restoreTitle} tone="plain" onPress={() => go('restore')} />
     </>);

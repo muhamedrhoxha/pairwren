@@ -4,6 +4,7 @@ import type { Backup } from './backup';
 import { CurrencySheet, FieldButton, nameOf } from './CurrencyPicker';
 import { ShowCode, TurnOff, TurnOn, useRun } from './DriveBackup';
 import { formatDate, formatTime } from './format';
+import { ShareActions, ShareSheet } from './Sharing';
 import { t } from './strings';
 import { Button, Field, Notice, Sheet, T } from './ui';
 
@@ -15,17 +16,17 @@ export type DriveActions = {
 };
 
 /** The callbacks return '' when done, or the message to show. */
-export function Settings({ demo, currency, onCurrency, hasHidden, showHidden, setShowHidden, lock, setLock, drive, lastFile, onAddPerson, onExport, onBackUpFile, onFileSaved, onDeleteBook, onSwitch, onClose }: {
+export function Settings({ demo, currency, onCurrency, hasHidden, showHidden, setShowHidden, lock, setLock, drive, share, lastFile, onAddPerson, onExport, onBackUpFile, onFileSaved, onDeleteBook, onSwitch, onClose }: {
   demo: boolean; currency?: string; onCurrency: (code: string) => Promise<string>; hasHidden: boolean; showHidden: boolean; setShowHidden: (v: boolean) => void;
-  /** null: this phone has no screen lock */
-  lock: boolean | null; setLock: (v: boolean) => void; drive: DriveActions; lastFile: number | null;
+  /** lock is null when this phone has no screen lock, share is null when there is no sharing */
+  lock: boolean | null; setLock: (v: boolean) => void; drive: DriveActions; share: ShareActions | null; lastFile: number | null;
   onAddPerson: (name: string) => Promise<string>; onExport: () => Promise<string>; onBackUpFile: (password: string) => Promise<string>; onFileSaved: () => void;
   onDeleteBook: () => Promise<string>; onSwitch: () => void; onClose: () => void;
 }) {
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const { error, setError, busy, run } = useRun();
-  const [page, setPage] = useState<'' | 'currency' | 'file' | 'fileAsk' | 'on' | 'off'>('');
+  const [page, setPage] = useState<'' | 'currency' | 'file' | 'fileAsk' | 'on' | 'off' | 'share'>('');
   const [code, setCode] = useState<string | null>(null);
   const [sure, setSure] = useState(false);
   const open = (to: typeof page) => { if (!busy) { setError(''); setPage(to); } };
@@ -53,12 +54,19 @@ export function Settings({ demo, currency, onCurrency, hasHidden, showHidden, se
   );
   if (page === 'on') return <TurnOn onSignIn={drive.signIn} onConfirm={async (b) => { const m = await drive.turnOn(b); home(); setError(m); return m; }} onClose={() => { drive.cancel(); home(); }} />;
   if (page === 'off') return <TurnOff onOff={drive.turnOff} onClose={home} />;
+  if (page === 'share' && share) return <ShareSheet share={share} onClose={home} />;
   if (code) return <ShowCode code={code} onClose={() => setCode(null)} />;
 
   const { state } = drive;
   return (
     <Sheet title={t.settings} close={t.close} onClose={onClose}>
       <Notice text={error || (state && drive.failed ? `${t.driveFails} ${drive.failed}` : '')} />
+      {share && (
+        <View style={{ gap: 8 }}>
+          <Button label={t.share} tone="plain" onPress={() => open('share')} />
+          {share.status && <T size={14} dim>{share.status.phones.map((p) => p.name).join(', ')}</T>}
+        </View>
+      )}
       {!demo && (
         <View style={{ gap: 8 }}>
           <T size={17} w="700">{t.backup}</T>

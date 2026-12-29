@@ -1,6 +1,8 @@
 # Pairwren
 
-A small Android and iOS app for a joint account. There is no server and nothing to sign up for: accounts are saved encrypted on the phone.
+A small Android and iOS app for a joint account. There is nothing to sign up for: accounts are saved encrypted on the phone.
+An account can be shared with other phones through a small server that only passes on encrypted changes and cannot read them.
+Accounts that are not shared never touch it.
 A backup can go to the user's own Google Drive, locked so that neither Google nor the makers of the app can read it.
 Built with Expo (React Native) and TypeScript.
 
@@ -62,7 +64,37 @@ A random 256-bit key encrypts the database. Each entry in the second line, a slo
 The recovery code has 140 random bits; SHA-256 of it with the salt gives the AES-256-GCM key that locks the slot.
 A passkey can be added later as a second slot. A version that does not know a kind of slot skips it.
 
-## 4. Importing a spreadsheet
+## 4. Sharing an account
+
+**Share this account** in Settings shows a QR code. Another phone scans it under **Join a shared account** and gets the account.
+A code works once, for 10 minutes. Up to 5 phones share an account, and each can add, change and delete.
+Changes are sent right away, and fetched when the app opens and every 15 seconds while it is open. Without a connection they wait on the phone.
+
+- **The key** of a shared account is random and travels only in the QR code. Every record (the title and currency, a person, an entry, the name of a phone)
+  is locked with AES-256-GCM on the phone, filled up to 256, 512, 1024... bytes so its size says little.
+- **Two changes to the same entry**: the latest one wins, on every phone. A deleted entry stays deleted unless it was changed later.
+- **Removing a phone** moves the account to a new place on the server with a new key. The key is locked for each remaining phone separately (X25519),
+  so the removed phone cannot follow. It keeps what it already had.
+- **What the server can see**: random ids, how many phones and records an account has, when they change and their padded size, and the IP address while it answers.
+  It keeps no request logs. It deletes an account when the last phone leaves, or after 12 months without contact. The phones keep theirs, and send it again when used.
+  After a removal, the old place keeps only the locked way to the new one, without an end, for a phone that was away for long.
+- A restored backup is a separate account that is not shared. Scan a new code to join again.
+
+### The server
+
+`relay/` is a Cloudflare Worker with one Durable Object per shared account, kept in the EU. `src/place.ts` holds all of its logic.
+
+    cd relay
+    npm install
+    npm run dev          # on this computer, http://127.0.0.1:8787/v1
+    npx tsx ../test/server.ts http://127.0.0.1:8787/v1   # two pretend phones against a running server
+    npx wrangler login
+    npm run deploy       # on the free workers.dev address of your account
+
+Put the address in `.env` as `EXPO_PUBLIC_RELAY_URL`. It is built into the app, so it must keep answering as long as
+anyone uses that version. The same server can get a second address later ("routes" in `wrangler.jsonc`). Without an address the app offers no sharing.
+
+## 5. Importing a spreadsheet
 
 **Import a spreadsheet** copies an `.xlsx` file into a new account. The file is only read. A Google Sheet is first downloaded as `.xlsx`.
 A preview shows each person's balance and the tabs that will be left out, before anything is created.
@@ -78,6 +110,11 @@ and an amount typed as text is shown with a "!" and not counted.
     src/store.ts       what can be done with an account
     src/phoneStore.ts  accounts on the phone, in SQL
     src/phone.ts       opening the encrypted database, and encrypted copies of it
+    src/shareStore.ts  shared accounts on the phone, and merging changes, in SQL
+    src/share.ts       locking, sending and fetching changes, the QR code, removing a phone
+    src/relay.ts       HTTP to the server for shared accounts
+    src/Sharing.tsx    the QR code, the scanner and the list of phones
+    relay/             that server
     src/envelope.ts    the locked backup file and the recovery code
     src/backup.ts      making and fetching a Google Drive backup
     src/drive.ts       the few requests to Google Drive
@@ -94,7 +131,8 @@ and an amount typed as text is shown with a "!" and not counted.
     src/xlsx.ts        reading an .xlsx file for an import
     src/demo.ts        the demo account, in memory
 
-`npm test` runs the phone's SQL on Node's SQLite (Node 22.13 or newer) without the encryption, and the backup against a pretend Google Drive. `npm run typecheck` checks types.
+`npm test` runs the phone's SQL on Node's SQLite (Node 22.13 or newer) without the encryption, the backup against a pretend Google Drive,
+and sharing between several pretend phones against the real code of the server. `npm run typecheck` checks types.
 
 ## License
 

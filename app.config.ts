@@ -1,5 +1,5 @@
 import type { ExpoConfig } from 'expo/config';
-import { withMainActivity } from 'expo/config-plugins';
+import { withAndroidManifest, withMainActivity } from 'expo/config-plugins';
 
 // Permanent after the first store upload: never change it.
 const APP_ID = 'com.pairwren.app';
@@ -33,6 +33,26 @@ const hidePreview = (config: ExpoConfig) => withMainActivity(config, (c) => {
   return c;
 });
 
+/**
+ * The camera only scans the QR code of a shared account. Google's scanner reads it on the phone, but would also send statistics
+ * about its use to Google. Without these parts it has no way to send them. And a tablet without a camera can still use the app.
+ */
+const quietScanner = (config: ExpoConfig) => withAndroidManifest(config, (c) => {
+  const { manifest } = c.modResults;
+  const app = manifest.application![0] as any;
+  manifest.$['xmlns:tools'] = 'http://schemas.android.com/tools';
+  const remove = (kind: 'service' | 'receiver', name: string) => {
+    const android = `com.google.android.datatransport.runtime.${name}`;
+    app[kind] = [...(app[kind] ?? []).filter((x: any) => x.$['android:name'] !== android), { $: { 'android:name': android, 'tools:node': 'remove' } }];
+  };
+  remove('service', 'backends.TransportBackendDiscovery');
+  remove('service', 'scheduling.jobscheduling.JobInfoSchedulerService');
+  remove('receiver', 'scheduling.jobscheduling.AlarmManagerSchedulerBroadcastReceiver');
+  (manifest as any)['uses-feature'] = [...((manifest as any)['uses-feature'] ?? []).filter((x: any) => !/hardware\.camera/.test(x.$['android:name'])),
+    ...['android.hardware.camera', 'android.hardware.camera.autofocus'].map((name) => ({ $: { 'android:name': name, 'android:required': 'false' } }))];
+  return c;
+});
+
 const config: ExpoConfig = {
   name: 'Pairwren',
   slug: 'joint-account-app',
@@ -56,6 +76,7 @@ const config: ExpoConfig = {
     ['expo-sqlite', { useSQLCipher: true }],
     ['expo-secure-store', { faceIDPermission }],
     ['expo-local-authentication', { faceIDPermission }],
+    ['expo-camera', { cameraPermission: 'Scan the code of an account that someone shares with you.', microphonePermission: false, recordAudioAndroid: false }],
   ],
 };
-export default hidePreview(config);
+export default quietScanner(hidePreview(config));
