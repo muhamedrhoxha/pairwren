@@ -1,4 +1,4 @@
-Required Notice: Copyright 2026 muhamedrhoxha (https://github.com/muhamedrhoxha)
+Required Notice: Copyright 2026 Muhamed Hoxha (https://muhamedhoxha.com)
 
 # PolyForm Noncommercial License 1.0.0
 

@@ -99,3 +99,5 @@ and an amount typed as text is shown with a "!" and not counted.
 ## License
 
 Free for personal and other noncommercial use, under the [PolyForm Noncommercial License 1.0.0](LICENSE.md). Commercial use is not allowed.
+
+Copyright 2026 [Muhamed Hoxha](https://muhamedhoxha.com)
