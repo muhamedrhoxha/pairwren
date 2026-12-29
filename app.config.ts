@@ -1,0 +1,61 @@
+import type { ExpoConfig } from 'expo/config';
+import { withMainActivity } from 'expo/config-plugins';
+
+// Permanent after the first store upload: never change it.
+const APP_ID = 'com.pairwren.app';
+const iosClientId = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID ?? 'missing.apps.googleusercontent.com';
+
+// Both plugins write the same iOS setting, so both need the same text: false in one removes it for the other.
+const faceIDPermission = 'Unlock the app so only you can see your accounts.';
+
+/**
+ * Keeps the accounts out of Android's app switcher. Android 13 can leave out only the picture it stores. Before it,
+ * the only way is FLAG_SECURE, which also blocks screenshots. Right after leaving the app, the switcher shows the live
+ * app instead of a picture, so everything, sheets too, is painted over while another app is in front.
+ */
+const hidePreview = (config: ExpoConfig) => withMainActivity(config, (c) => {
+  const insertAfter = (line: string, code: string) => {
+    if (c.modResults.contents.split(line).length !== 2) throw new Error(`MainActivity has changed: hidePreview does not find "${line}"`);
+    c.modResults.contents = c.modResults.contents.replace(line, line + code);
+  };
+  insertAfter('super.onCreate(null)', `
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(false)
+    else window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)`);
+  insertAfter('class MainActivity : ReactActivity() {', `
+  // Android 10 and newer. In split screen the app stays readable next to the other one.
+  override fun onTopResumedActivityChanged(isTop: Boolean) {
+    super.onTopResumedActivityChanged(isTop)
+    val cover = !isTop && !isInMultiWindowMode
+    for (view in android.view.inspector.WindowInspector.getGlobalWindowViews())
+      view.foreground = if (cover) android.graphics.drawable.ColorDrawable(0xFF0E3B43.toInt()) else null
+  }
+`);
+  return c;
+});
+
+const config: ExpoConfig = {
+  name: 'Pairwren',
+  slug: 'joint-account-app',
+  version: '1.0.0',
+  orientation: 'portrait',
+  icon: './assets/icon.png',
+  userInterfaceStyle: 'automatic',
+  ios: { supportsTablet: true, bundleIdentifier: APP_ID, config: { usesNonExemptEncryption: false } },
+  android: {
+    package: APP_ID,
+    allowBackup: false, // financial data stays out of Google's automatic backup
+    adaptiveIcon: { backgroundColor: '#0E3B43', foregroundImage: './assets/android-icon-foreground.png' },
+  },
+  web: { favicon: './assets/favicon.png', output: 'single' },
+  extra: process.env.EAS_PROJECT_ID ? { eas: { projectId: process.env.EAS_PROJECT_ID } } : {},
+  plugins: [
+    [
+      '@react-native-google-signin/google-signin',
+      { iosUrlScheme: `com.googleusercontent.apps.${iosClientId.replace('.apps.googleusercontent.com', '')}` },
+    ],
+    ['expo-sqlite', { useSQLCipher: true }],
+    ['expo-secure-store', { faceIDPermission }],
+    ['expo-local-authentication', { faceIDPermission }],
+  ],
+};
+export default hidePreview(config);
