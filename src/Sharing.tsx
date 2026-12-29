@@ -1,19 +1,19 @@
 /** Sharing an account with other phones: the QR code, the list of phones, and the scanner on the other side. */
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import QRCode from 'qrcode-generator';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useContext, useEffect, useMemo, useState } from 'react';
 import { Linking, View } from 'react-native';
 import { useRun } from './DriveBackup';
 import type { Status } from './shareStore';
 import { t } from './strings';
-import { Button, Field, Notice, Sheet, T, useTheme } from './ui';
+import { Button, Covered, Field, Notice, Sheet, T, useTheme } from './ui';
 
 /** What Settings can do with sharing. The callbacks return '' when done, or the message to show. */
 export type ShareActions = {
   /** null: not shared */
   status: Status | null; phoneName: string;
-  /** Starts sharing when needed. ok: the text for the QR code. */
-  invite: (phoneName: string) => Promise<{ ok: string } | string>;
+  /** Starts sharing when needed. ok: the text for the QR code. phones: who has the account already. */
+  invite: (phoneName: string) => Promise<{ ok: string; phones: string[] } | string>;
   /** Looks whether the other phone has arrived. */
   look: () => Promise<unknown>;
   remove: (uid: string) => Promise<string>; leave: () => Promise<string>;
@@ -41,7 +41,7 @@ export function ShareSheet({ share, onClose }: { share: ShareActions; onClose: (
     run('code', async () => {
       const got = await share.invite(name.trim());
       if (typeof got === 'string') return got;
-      setCode({ text: got.ok, until: Date.now() + WORKS_FOR, phones: phones.map((p) => p.uid) });
+      setCode({ text: got.ok, until: Date.now() + WORKS_FOR, phones: got.phones });
       return '';
     });
   };
@@ -109,6 +109,7 @@ function Qr({ text }: { text: string }) {
 /** Asks for the camera only here. onJoin returns '' when the account was opened, or the message to show. */
 export function JoinForm({ phoneName, onJoin }: { phoneName: string; onJoin: (code: string, phoneName: string) => Promise<string> }) {
   const c = useTheme();
+  const covered = useContext(Covered);
   const [permission, ask] = useCameraPermissions();
   const { error, setError, busy, run } = useRun();
   const [name, setName] = useState(phoneName);
@@ -130,8 +131,9 @@ export function JoinForm({ phoneName, onJoin }: { phoneName: string; onJoin: (co
       <Notice text={error} />
       {scanning ? (
         <View style={{ height: 320, borderRadius: 14, overflow: 'hidden', backgroundColor: c.card }}>
-          <CameraView style={{ flex: 1 }} facing="back" barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-            onBarcodeScanned={({ data }) => { setScanning(false); setCode(data); join(data); }} />
+          {/* Not behind the lock screen, where it would go on looking and could join. */}
+          {!covered && <CameraView style={{ flex: 1 }} facing="back" barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+            onBarcodeScanned={({ data }) => { setScanning(false); setCode(data); join(data); }} />}
         </View>
       ) : <Field label={t.phoneName} value={name} onChangeText={setName} placeholder={t.phoneNamePh} maxLength={40} />}
       {scanning ? <Button label={t.cancel} tone="plain" onPress={() => setScanning(false)} />

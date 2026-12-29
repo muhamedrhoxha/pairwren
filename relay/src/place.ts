@@ -30,7 +30,7 @@ export type Ask =
   | { do: 'invite'; pass: string; invite: string; phones: string[] }
   | { do: 'join'; pass: string; invite: string }
   | { do: 'move'; pass: string; epoch: string; after: number; blob: string; drop: string[] }
-  | { do: 'leave'; pass: string };
+  | { do: 'leave'; pass: string; epoch: string; after: number; put: { slot: string; blob: string }[] };
 /** empty: nobody is left, so the place can be deleted. */
 export type Answer = { reply: Record<string, unknown>; empty?: boolean };
 
@@ -42,8 +42,16 @@ const TABLES = [
   'CREATE INDEX records_seq ON records (seq)',
 ];
 const exists = (sql: Sql) => sql("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'place'").length > 0;
-/** When the place may be deleted, or null when there is none. */
-export const expires = (sql: Sql): number | null => (exists(sql) ? sql('SELECT seen FROM place')[0].seen + LIMITS.unused : null);
+/**
+ * When the place may be deleted, or null when there is none. Never, once the account has moved: a phone that comes back after
+ * a long time must find the way. Otherwise it would start the old place again, alone or with the phone that was removed.
+ * Nothing but that way is left in it.
+ */
+export function expires(sql: Sql): number | null {
+  if (!exists(sql)) return null;
+  const [{ seen, moved }] = sql('SELECT seen, moved FROM place');
+  return moved === null ? seen + LIMITS.unused : Infinity;
+}
 
 const no = (error: string): Answer => ({ reply: { error } });
 
@@ -72,12 +80,14 @@ export function answer(sql: Sql, now: number, ask: Ask): Answer {
 
   if (!sql('SELECT 1 FROM phones WHERE pass = ?', ask.pass).length) return no('removed');
   if (now - place.seen > DAY) sql('UPDATE place SET seen = ?', now); // not on every visit: each one is a write
+  const ready = 'epoch' in ask && ask.epoch === place.epoch && ask.after === place.head;
   if (ask.do === 'leave') {
+    // The word that this phone is gone and the loss of its access are one step. Half of it would be a phone that nobody sees.
+    if (ask.put.length) { if (!ready || place.moved !== null) return no('behind'); store(sql, place, ask.put); }
     sql('DELETE FROM phones WHERE pass = ?', ask.pass);
     return { reply: {}, empty: !sql('SELECT 1 FROM phones').length };
   }
   if (place.moved !== null) return { reply: { moved: place.moved } };
-  const ready = ask.do !== 'invite' && ask.epoch === place.epoch && ask.after === place.head;
 
   if (ask.do === 'invite') {
     // A phone that joined but never said its name is unknown to the others. It must not take a seat for ever.
@@ -97,16 +107,7 @@ export function answer(sql: Sql, now: number, ask: Ask): Answer {
   }
 
   if (ready) {
-    let { head, bytes } = place;
-    for (const { slot, blob } of ask.put) {
-      const [old] = sql('SELECT length(blob) AS n FROM records WHERE slot = ?', slot);
-      bytes += blob.length - (old?.n ?? 0);
-      sql('INSERT INTO records (slot, seq, blob) VALUES (?, ?, ?) ON CONFLICT (slot) DO UPDATE SET seq = excluded.seq, blob = excluded.blob', slot, ++head, blob);
-    }
-    if (ask.put.length) {
-      if (bytes > LIMITS.bytes || sql('SELECT count(*) AS n FROM records')[0].n > LIMITS.records) throw new Full();
-      sql('UPDATE place SET head = ?, bytes = ?', head, bytes);
-    }
+    const head = store(sql, place, ask.put);
     return { reply: { stored: true, epoch: place.epoch, after: head, items: [], more: false } };
   }
   const from = ask.epoch === place.epoch ? ask.after : 0;
@@ -121,6 +122,19 @@ export function answer(sql: Sql, now: number, ask: Ask): Answer {
   }
   if (!items.length) after = place.head;
   return { reply: { stored: false, epoch: place.epoch, after, items, more: after < place.head } };
+}
+/** Returns the new head. */
+function store(sql: Sql, place: Record<string, any>, put: { slot: string; blob: string }[]): number {
+  let { head, bytes } = place;
+  if (!put.length) return head;
+  for (const { slot, blob } of put) {
+    const [old] = sql('SELECT length(blob) AS n FROM records WHERE slot = ?', slot);
+    bytes += blob.length - (old?.n ?? 0);
+    sql('INSERT INTO records (slot, seq, blob) VALUES (?, ?, ?) ON CONFLICT (slot) DO UPDATE SET seq = excluded.seq, blob = excluded.blob', slot, ++head, blob);
+  }
+  if (bytes > LIMITS.bytes || sql('SELECT count(*) AS n FROM records')[0].n > LIMITS.records) throw new Full();
+  sql('UPDATE place SET head = ?, bytes = ?', head, bytes);
+  return head;
 }
 /** Thrown, so that nothing of the request is kept. */
 export class Full extends Error {}
@@ -148,9 +162,10 @@ export async function readAsk(body: any): Promise<{ place: string; ask: Ask } | 
   if (!isHash(body.token)) return null;
   const pass = await hash(body.token);
   const known = isEpoch(body.epoch) && isCount(body.after);
+  const records = (most: number) => listOf(most, (r) => !!r && isHash(r.slot) && isBlob(r.blob));
   switch (body.do) {
     case 'sync':
-      if (!known || !listOf(LIMITS.put, (r) => !!r && isHash(r.slot) && isBlob(r.blob))(body.put)) return null;
+      if (!known || !records(LIMITS.put)(body.put)) return null;
       return { place, ask: { do: 'sync', pass, epoch: body.epoch, after: body.after, put: body.put } };
     case 'invite':
       return phones(body.phones) && isHash(body.invite) ? { place, ask: { do: 'invite', pass, invite: body.invite, phones: body.phones } } : null;
@@ -160,7 +175,8 @@ export async function readAsk(body: any): Promise<{ place: string; ask: Ask } | 
       if (!known || !isBlob(body.blob) || !phones(body.drop)) return null;
       return { place, ask: { do: 'move', pass, epoch: body.epoch, after: body.after, blob: body.blob, drop: body.drop } };
     case 'leave':
-      return { place, ask: { do: 'leave', pass } };
+      if (body.put === undefined) return { place, ask: { do: 'leave', pass, epoch: '', after: 0, put: [] } }; // without a word to the others
+      return known && records(1)(body.put) ? { place, ask: { do: 'leave', pass, epoch: body.epoch, after: body.after, put: body.put } } : null;
     default:
       return null;
   }

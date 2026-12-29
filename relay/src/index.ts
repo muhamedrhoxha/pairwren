@@ -27,9 +27,10 @@ export class Place extends DurableObject<Env> {
     return done.reply;
   }
 
-  /** Comes a year after the place was made, and again until it was not used for a whole year. */
+  /** Comes a year after the place was made, and again until it was not used for a whole year. An account that moved away keeps its last word. */
   async alarm() {
     const until = expires(this.sql);
+    if (until === Infinity) return;
     if (until !== null && until > Date.now()) await this.ctx.storage.setAlarm(until);
     else await this.clear();
   }

@@ -17,6 +17,8 @@ Expo SDK 58, React Native, TypeScript. README.md covers setup, builds and the sh
 - The format of a shared record (`src/share.ts`) is permanent once people share: a phone with an older app must understand it, or see a higher `v` and stop.
 - Merging must give the same result on every phone in any order: only the stamp decides. A phone writes to the server only after it has read everything there (`after = head`).
 - Every change to an account in `src/phoneStore.ts` calls `touch`, or the other phones never hear of it. A deleted entry in a shared account stays as an empty row with `gone`.
+- The app reads the open account again after all work with the server, also when it failed (`showArrived` in `App.tsx`): saving an old number would undo another phone's change.
+- The server changes before the app does, and keeps understanding older versions of the app.
 - A shared record that cannot be read stops the sync with a message. Never skip it: money would be missing without anyone knowing.
 - The tables in `SHARE_TABLES` hold keys and are never part of a backup. A restored account is separate and not shared.
 - The server address (`EXPO_PUBLIC_RELAY_URL`) is built into the app: it must keep answering as long as anyone uses that version. A new address is added beside it.

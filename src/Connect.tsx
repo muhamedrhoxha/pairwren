@@ -84,15 +84,15 @@ export function Connect({ books, driveOn, onOpen, onCreate, onReadFile, onImport
         </View>
       ))}
       {!!from.skipped?.length && <T size={15} dim>{`${t.skipped} ${from.skipped.join(', ')}`}</T>}
-      <Field label={t.namePh} value={title} onChangeText={setTitle} />
+      <Field label={t.namePh} value={title} onChangeText={setTitle} maxLength={200} />
       <CurrencyField value={currency} onChange={setCurrency} />
       <Button label={t.importDo} busy={busy === 'import'} onPress={() => (title.trim() ? run('import', () => onImport(title.trim(), from, currency)) : setError(t.needName))} />
       <Button label={t.cancel} tone="plain" onPress={back} />
     </>);
   if (page === 'new') return frame(t.createNew,
     <>
-      <Field label={t.namePh} value={title} onChangeText={setTitle} />
-      <Field label={t.peoplePh} value={names} onChangeText={setNames} placeholder="Emma, Lucas, Sofia" />
+      <Field label={t.namePh} value={title} onChangeText={setTitle} maxLength={200} />
+      <Field label={t.peoplePh} value={names} onChangeText={setNames} maxLength={2000} placeholder="Emma, Lucas, Sofia" />
       <CurrencyField value={currency} onChange={setCurrency} />
       <Button label={t.create} busy={busy === 'new'} onPress={create} />
     </>, back);

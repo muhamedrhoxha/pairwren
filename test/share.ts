@@ -275,6 +275,9 @@ async function removing() {
   assert.ok(!(bUid in move.to) && Object.keys(move.to).length === 2);
   assert.ok(!JSON.stringify(move).includes(now.key));
   for (const r of server.records(now.place)) await assert.rejects(open(c, old.key, r.blob));
+  // the way to the new place stays, however long a phone was away: without it that phone would start the old place again
+  const oldSql: Sql = (q, ...args) => server.state.places.get(old.place)!.prepare(q).all(...args) as any[];
+  assert.equal(expires(oldSql), Infinity);
   // it can come back with a new code
   await b.joinWith(await invite(d.tools, d.id));
   await settle(a, b, d);
@@ -291,6 +294,17 @@ async function removing() {
   // leaving: the others go on, and with the last one the server forgets the account
   const last = (await a.share()).place;
   await d.add('Emma', 1, 'last words');
+  // the connection breaks while leaving: the phone is still in the list, and still shares
+  const dUid = (await d.share()).me;
+  server.state.before = async function cut(r: any) { if (r.do === 'leave') throw new S.AppError('network'); server.state.before = cut; };
+  await fails(leave(d.tools, d.id), 'network');
+  await settle(d, a);
+  assert.deepEqual([await a.names(), await d.names()], [['Phone A', 'Phone D'], ['Phone A', 'Phone D']]);
+  // the server did it, but the answer was lost: the next try finds that it is done
+  server.state.before = async function lose(r: any) { if (r.do === 'leave') server.state.lost = true; else server.state.before = lose; };
+  await fails(leave(d.tools, d.id), 'network');
+  await a.sync();
+  assert.ok(!(await a.store.sharing.phones(a.id)).some((p) => p.uid === dUid));
   await leave(d.tools, d.id);
   await a.sync();
   assert.ok(await a.entry('last words'));
@@ -304,6 +318,25 @@ async function removing() {
   const again = await pair();
   await again.a.store.removeBook(again.a.id);
   for (const table of ['accounts', 'people', 'entries', 'shares', 'phones', 'unsent']) assert.equal((await again.a.db.all(`SELECT count(*) n FROM ${table}`))[0].n, 0, table);
+}
+
+/** A phone joins in the same moment as another one is removed. It gets no key, so it must say so and keep no half account. */
+async function joinDuringRemoval() {
+  const { server, a, b } = await pair();
+  const d = await phone(server.relay, 'Phone D');
+  const code = await invite(a.tools, a.id);
+  let turn = 0;
+  const { relay } = d.tools;
+  d.tools.relay = async (r) => {
+    // After it has read everything, and before it can say its name.
+    if (r.do === 'sync' && ++turn === 2) await removePhone(a.tools, a.id, (await b.share()).me);
+    return relay(r);
+  };
+  await fails(d.joinWith(code), 'badinvite');
+  assert.deepEqual(await d.store.list(), []);
+  await d.joinWith(await invite(a.tools, a.id));
+  await settle(a, d);
+  await same(a, d);
 }
 
 async function lostServer() {
@@ -355,6 +388,14 @@ async function large() {
   await b.joinWith(await invite(a.tools, a.id));
   await same(a, b);
   assert.deepEqual((await b.book()).people[0].entries.map((e) => e.raw), rows);
+  // a description that is too long is refused before anything is shared, instead of stopping the sync later
+  const long = await a.store.create('Long', [{ name: 'Emma', rows: [[1, '', '', 'x'.repeat(300_000)]] }]);
+  await fails(startSharing(a.tools, long, a.name), 'sharefull');
+  assert.equal(await a.store.sharing.get(long), null);
+  // the longest text the form takes, of the characters that need the most room
+  await a.store.add(a.id, (await a.book()).people[0], { kind: 'in', amount: 1, date: null, note: `x${'\u0001'.repeat(39_998)}x` });
+  await settle(a, b);
+  await same(a, b);
   const place = (await a.share()).place;
   const tokens = await a.share();
   const ask = (body: object) => server.relay({ place, token: tokens.token, ...body });
@@ -376,6 +417,7 @@ export async function shareTests() {
   await chaos();
   await invitations();
   await removing();
+  await joinDuringRemoval();
   await lostServer();
   await large();
 }

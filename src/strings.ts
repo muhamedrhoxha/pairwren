@@ -83,7 +83,7 @@ export const errors: Record<ErrorCode, string> = {
   toobig: 'The backup is too large for Google Drive. Use "Back up to a file".',
   nokey: 'The key for the data on this phone is missing. This happens after moving to a new phone.',
   sharebusy: 'The sharing server is busy. Try again shortly.',
-  sharefull: 'This account is too large to share.',
+  sharefull: 'This account is too large to share, or one of its descriptions is too long.',
   crowded: 'An account can be shared by 5 phones at most. Remove one first.',
   badinvite: 'This code does not work. A code works once, for 10 minutes. Show a new one on the other phone.',
   already: 'This account is already on this phone.',

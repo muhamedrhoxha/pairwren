@@ -9,7 +9,7 @@ import { x25519 } from '@noble/curves/ed25519.js';
 import { strFromU8, strToU8 } from 'fflate';
 import { AppError } from './book';
 import { Crypto, fromHex, toHex } from './envelope';
-import { isStamp, Kind, Phone, Rec, Share, ShareStore } from './shareStore';
+import { isStamp, Kind, Phone, Rec, Share, ShareStore, stampOf } from './shareStore';
 
 /** Sends one request to the server and returns its answer. Fails with network or busy. */
 export type Relay = (request: Record<string, unknown>) => Promise<any>;
@@ -20,14 +20,16 @@ const MOST_PHONES = 5;
 const BATCH = 100; // the server takes no more in one request
 const BATCH_SIZE = 700_000;
 const SMALLEST = 256;
+const LONGEST = 262_144; // one record. As hex it must stay under what the server takes
 
 const hashText = async (c: Crypto, s: string) => toHex(await c.sha256(strToU8(s)));
 const passOf = (c: Crypto, token: string) => hashText(c, token); // the server does the same with the token
 const slotOf = (c: Crypto, key: string, uid: string) => hashText(c, `pairwren record|${key}|${uid}`);
 
 /** Filled up with spaces to 256 bytes, or 512, 1024 and so on, so the size says little. JSON ignores them. */
-export function lock(c: Crypto, key: string, data: unknown): Promise<string> {
+export async function lock(c: Crypto, key: string, data: unknown): Promise<string> {
   const plain = strToU8(JSON.stringify(data));
+  if (plain.length > LONGEST) throw new AppError('sharefull');
   let size = SMALLEST;
   while (size < plain.length) size *= 2;
   const full = new Uint8Array(size).fill(32);
@@ -36,8 +38,8 @@ export function lock(c: Crypto, key: string, data: unknown): Promise<string> {
 }
 export const open = async (c: Crypto, key: string, sealed: string) => JSON.parse(strFromU8(await c.open(fromHex(key), fromHex(sealed))));
 
-const lockRec = async (c: Crypto, key: string, r: Rec) =>
-  ({ slot: await slotOf(c, key, r.uid), blob: await lock(c, key, { v: VERSION, kind: r.kind, uid: r.uid, stamp: r.stamp, ...(r.gone ? { gone: true } : {}), data: r.data }) });
+const written = (r: Rec) => ({ v: VERSION, kind: r.kind, uid: r.uid, stamp: r.stamp, ...(r.gone ? { gone: true } : {}), data: r.data });
+const lockRec = async (c: Crypto, key: string, r: Rec) => ({ slot: await slotOf(c, key, r.uid), blob: await lock(c, key, written(r)) });
 
 const text = (v: unknown) => typeof v === 'string';
 const GOOD: Record<Kind, (d: any, gone: boolean) => boolean> = {
@@ -72,6 +74,8 @@ const introduce = async (c: Crypto, me: ReturnType<typeof newMe>, name: string):
 
 /** Starts sharing an account. Nothing is sent yet: sync does that. */
 export async function startSharing({ crypto: c, store }: Tools, account: string, phoneName: string) {
+  // An imported description can be too long for the server. Better to say so now than to stop halfway. 100: room for a stamp.
+  if ((await store.everything(account)).some((r) => strToU8(JSON.stringify(written(r))).length > LONGEST - 100)) throw new AppError('sharefull');
   const me = newMe(c);
   await store.start(account, { ...newPlace(c), ...me, epoch: '', after: 0 }, await introduce(c, me, phoneName));
 }
@@ -177,19 +181,22 @@ export async function join(tools: Tools, { place, key, invite: secret, me }: Joi
   for (const account of await store.list()) if ((await store.get(account))?.place === place) throw new AppError('already');
   let r = await relay({ do: 'join', place, token: me.token, invite: secret });
   if (r.error) throw failure(r.error === 'missing' ? 'invite' : r.error);
+  const { uid, ...data } = await introduce(c, me, phoneName);
+  const mine: Rec = { kind: 'phone', uid, stamp: stampOf(Date.now(), uid), gone: false, data };
   const recs = new Map<string, Rec>(); // by id: a record that changes meanwhile comes twice, the newest last
-  let [epoch, after] = ['', 0];
-  do {
-    r = await ask(relay, { do: 'sync', place, token: me.token, epoch, after, put: [] });
-    if (r.moved) throw new AppError('badinvite');
-    if (r.stored) break;
-    if (epoch && r.epoch !== epoch) throw new AppError('sharebusy');
+  let [epoch, after, all] = ['', 0, false];
+  // Reads everything, and then says its name in the same breath: a phone that nobody knows would get no key when another one is removed.
+  for (let turn = 0; turn < 5000; turn++) {
+    r = await relay({ do: 'sync', place, token: me.token, epoch, after, put: all ? [await lockRec(c, key, mine)] : [] });
+    if (r.moved || r.error === 'removed' || r.error === 'missing') throw new AppError('badinvite');
+    if (r.error) throw failure(r.error);
+    if (r.stored) return store.join({ place, key, ...me, epoch, after: r.after }, [...recs.values(), mine]);
+    if (epoch && r.epoch !== epoch) recs.clear(); // another copy, which is read from its start
     for (const item of r.items) { const rec = await openRec(c, key, item); recs.set(rec.uid, rec); }
     ({ epoch, after } = r);
-  } while (r.more);
-  const account = await store.join({ place, key, ...me, epoch, after }, [...recs.values()], await introduce(c, me, phoneName));
-  await sync(tools, account).catch(() => {}); // only says the name of this phone. The next time will do too
-  return account;
+    all = !r.more;
+  }
+  throw new AppError('sharebusy');
 }
 
 /** Removes another phone: the rest goes on in a new place with a new key, and the old place keeps only the way there. */
@@ -249,13 +256,18 @@ export async function removePhone(tools: Tools, account: string, uid: string): P
 
 /** Stops sharing on this phone. The account stays here, and the other phones go on. */
 export async function leave(tools: Tools, account: string): Promise<void> {
-  const { relay, store } = tools;
-  if ((await sync(tools, account)) === 'ended') return; // sends what is waiting
-  await store.leaving(account);
-  if ((await sync(tools, account)) === 'ended') return;
-  const share = await store.get(account);
-  if (!share) return;
-  const r = await relay({ do: 'leave', place: share.place, token: share.token });
-  if (r.error && r.error !== 'removed' && r.error !== 'missing') throw failure(r.error);
-  await store.end(account);
+  const { relay, crypto: c, store } = tools;
+  for (let turn = 0; turn < 3; turn++) {
+    await sync(tools, account); // sends what is waiting
+    const share = await store.get(account);
+    if (!share) return; // removed by another phone, or an earlier try got through
+    const { place, key, token, epoch, after, me } = share;
+    const gone: Rec = { kind: 'phone', uid: me, stamp: await store.stamp(account), gone: true, data: {} };
+    // Not kept on this phone: when it does not get through, the phone simply still shares.
+    const r = await relay({ do: 'leave', place, token, epoch, after, put: [await lockRec(c, key, gone)] });
+    if (r.error === 'behind') continue;
+    if (r.error && r.error !== 'removed' && r.error !== 'missing') throw failure(r.error);
+    return store.end(account);
+  }
+  throw new AppError('sharebusy');
 }
