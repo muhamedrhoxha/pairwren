@@ -1,6 +1,7 @@
 import React, { useContext, useEffect, useState } from 'react';
 import { BackHandler, Platform, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { canDrive } from './auth';
 import type { Book } from './book';
 import { CurrencyField } from './CurrencyPicker';
 import type { Saved } from './drive';
@@ -11,7 +12,7 @@ import type { Listed } from './phoneStore';
 import { homeCurrency } from './region';
 import { JoinForm } from './Sharing';
 import { errors, t } from './strings';
-import { Button, Covered, Field, MAX, Notice, T, useTheme } from './ui';
+import { Button, Covered, Field, MAX, Notice, PrivacyLink, T, useTheme } from './ui';
 
 type Page = 'home' | 'new' | 'import' | 'restore' | 'join';
 export type InDrive = { email: string; list: Saved[] };
@@ -130,8 +131,8 @@ export function Connect({ books, driveOn, onOpen, onCreate, onReadFile, onImport
   if (page === 'restore') return frame(t.restoreTitle,
     <>
       <T size={15} dim>{t.restoreHelp}</T>
-      <Button label={t.fromDrive} busy={busy === 'drive'} onPress={() => listDrive(false)} />
-      <Button label={t.fromFile} tone="plain" busy={busy === 'file'} onPress={() => read('file', onPickBackup, setFile)} />
+      {canDrive && <Button label={t.fromDrive} busy={busy === 'drive'} onPress={() => listDrive(false)} />}
+      <Button label={t.fromFile} tone={canDrive ? 'plain' : undefined} busy={busy === 'file'} onPress={() => read('file', onPickBackup, setFile)} />
     </>, back);
 
   return frame(t.connectTitle,
@@ -145,5 +146,6 @@ export function Connect({ books, driveOn, onOpen, onCreate, onReadFile, onImport
       {onJoin && <Button label={t.joinTitle} tone="plain" onPress={() => go('join')} />}
       <Button label={t.importTitle} tone="plain" onPress={() => go('import')} />
       <Button label={t.restoreTitle} tone="plain" onPress={() => go('restore')} />
+      <PrivacyLink />
     </>);
 }

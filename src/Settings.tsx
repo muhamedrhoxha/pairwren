@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import { Switch, View } from 'react-native';
+import { canDrive } from './auth';
 import type { Backup } from './backup';
 import { CurrencySheet, FieldButton, nameOf } from './CurrencyPicker';
 import { ShowCode, TurnOff, TurnOn, useRun } from './DriveBackup';
 import { formatDate, formatTime } from './format';
 import { ShareActions, ShareSheet } from './Sharing';
 import { t } from './strings';
-import { Button, Field, Notice, Sheet, T } from './ui';
+import { Button, Field, Notice, PrivacyLink, Sheet, T } from './ui';
 
 /** What Settings can do with the Google Drive backup. failed: why the last try did not work, or ''. */
 export type DriveActions = {
@@ -84,10 +85,10 @@ export function Settings({ demo, currency, onCurrency, hasHidden, showHidden, se
           ) : (
             <>
               {lastFile === null && <T size={14} dim>{t.noBackup}</T>}
-              <Button label={t.drive} onPress={() => open('on')} />
+              {canDrive && <Button label={t.drive} onPress={() => open('on')} />}
             </>
           )}
-          <Button label={t.file} tone="plain" onPress={() => open('file')} />
+          <Button label={t.file} tone={canDrive ? 'plain' : undefined} onPress={() => open('file')} />
           {lastFile !== null && <T size={14} dim>{`${t.lastFile} ${formatDate(lastFile)}`}</T>}
         </View>
       )}
@@ -113,6 +114,7 @@ export function Settings({ demo, currency, onCurrency, hasHidden, showHidden, se
         <Button label={demo ? t.leaveDemo : t.switchBook} tone="plain" onPress={onSwitch} />
         {!demo && <Button label={sure ? t.delBookSure : t.delBook} tone={sure ? 'out' : 'plain'} busy={busy === 'delete'} onPress={() => (sure ? run('delete', onDeleteBook) : setSure(true))} />}
       </View>
+      <PrivacyLink />
     </Sheet>
   );
 }

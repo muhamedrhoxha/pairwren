@@ -44,6 +44,11 @@
   },
   "expo": {
     "autolinking": {
+      "ios": {
+        "exclude": [
+          "@react-native-google-signin/google-signin"
+        ]
+      },
       "android": {
         "exclude": [
           "expo-screen-capture"

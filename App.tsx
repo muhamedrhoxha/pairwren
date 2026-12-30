@@ -27,7 +27,7 @@ import type { Status } from './src/shareStore';
 import type { ShareActions } from './src/Sharing';
 import type { Store } from './src/store';
 import { errors, t } from './src/strings';
-import { Button, Covered, MAX, Notice, T, useTheme } from './src/ui';
+import { Button, Covered, MAX, Notice, T, useTheme, PrivacyLink } from './src/ui';
 import { writeXlsx } from './src/writeXlsx';
 import { readXlsx } from './src/xlsx';
 
@@ -408,6 +408,7 @@ const Welcome = ({ onStart, onDemo }: { onStart: () => void; onDemo: () => void 
   <Cover lines={[t.tagline, t.intro]}>
     {!web && <Button label={t.start} onPress={onStart} />}
     <Button label={t.tryDemo} tone="plain" onPress={onDemo} />
+    <PrivacyLink />
   </Cover>
 );
 

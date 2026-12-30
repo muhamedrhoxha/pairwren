@@ -3,7 +3,6 @@ import { withAndroidManifest, withMainActivity } from 'expo/config-plugins';
 
 // Permanent after the first store upload: never change it.
 const APP_ID = 'com.pairwren.app';
-const iosClientId = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID ?? 'missing.apps.googleusercontent.com';
 
 // Both plugins write the same iOS setting, so both need the same text: false in one removes it for the other.
 const faceIDPermission = 'Unlock the app so only you can see your accounts.';
@@ -60,19 +59,17 @@ const config: ExpoConfig = {
   orientation: 'portrait',
   icon: './assets/icon.png',
   userInterfaceStyle: 'automatic',
-  ios: { supportsTablet: true, bundleIdentifier: APP_ID, config: { usesNonExemptEncryption: false } },
+  ios: { supportsTablet: false, bundleIdentifier: APP_ID, config: { usesNonExemptEncryption: false } },
   android: {
     package: APP_ID,
     allowBackup: false, // financial data stays out of Google's automatic backup
+    // Added by Expo for apps that need them. This one uses only its own folder and the phone's file picker, and never draws over other apps.
+    blockedPermissions: ['android.permission.SYSTEM_ALERT_WINDOW', 'android.permission.READ_EXTERNAL_STORAGE', 'android.permission.WRITE_EXTERNAL_STORAGE'],
     adaptiveIcon: { backgroundColor: '#0E3B43', foregroundImage: './assets/android-icon-foreground.png' },
   },
   web: { favicon: './assets/favicon.png', output: 'single' },
   extra: process.env.EAS_PROJECT_ID ? { eas: { projectId: process.env.EAS_PROJECT_ID } } : {},
   plugins: [
-    [
-      '@react-native-google-signin/google-signin',
-      { iosUrlScheme: `com.googleusercontent.apps.${iosClientId.replace('.apps.googleusercontent.com', '')}` },
-    ],
     ['expo-sqlite', { useSQLCipher: true }],
     ['expo-secure-store', { faceIDPermission }],
     ['expo-local-authentication', { faceIDPermission }],

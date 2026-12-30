@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pairwren: joint finances, kept on your phones</title>
+<meta name="description" content="A simple app for a joint account. Write down what goes in and out, and share it with your partner. Encrypted on your phones, with no sign-up, ads or tracking.">
+<link rel="canonical" href="https://pairwren.pages.dev/">
+<meta property="og:title" content="Pairwren: joint finances, kept on your phones">
+<meta property="og:description" content="A simple app for a joint account. Write down what goes in and out, and share it with your partner. Encrypted on your phones, with no sign-up, ads or tracking.">
+<meta property="og:image" content="https://pairwren.pages.dev/share.png">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#0E3B43">
+<link rel="icon" href="/favicon.png">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="stylesheet" href="/style.css">
+<script src="/try.js" defer></script>
+</head>
+<body class="index">
+<a class="skip" href="#main">Skip to the text</a>
+<header class="top">
+<a class="brand" href="/" aria-current="page"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>Pairwren</a>
+<nav aria-label="Pages"><a href="/privacy">Privacy</a><a href="/support">Support</a></nav>
+</header>
+<main id="main">
+<section class="hero">
+<div class="say">
+<h1>Keep a joint account together, just the two of you</h1>
+<p class="lead">Write down what goes in and what comes out. Everyone who shares the account sees the same total. It is encrypted on your phones, and we cannot read it.</p>
+<p class="soon">Coming to Google Play and the App Store.</p>
+</div>
+<div class="board" role="group" aria-label="Example account">
+<div class="tile" data-name="Emma"><h2>Emma</h2><p class="sum">€640</p><p class="keys"><button type="button" data-add="-20" aria-label="Emma takes out 20 euros">−20</button><button type="button" data-add="20" aria-label="Emma puts in 20 euros">+20</button></p></div>
+<div class="tile" data-name="Liam"><h2>Liam</h2><p class="sum">€480</p><p class="keys"><button type="button" data-add="-20" aria-label="Liam takes out 20 euros">−20</button><button type="button" data-add="20" aria-label="Liam puts in 20 euros">+20</button></p></div>
+<div class="tile both"><h2>Together</h2><p class="sum" id="total" aria-live="polite">€1,120</p><p class="last" id="last">An example with invented people. Try the buttons.</p></div>
+</div>
+</section>
+<section class="band">
+<h2>A notebook for shared money, not a bank</h2>
+<p>Pairwren does not hold, move or connect to your money. You type in each amount yourself, with a date and a few words if you like. There are no categories, budgets or charts to look after.</p>
+</section>
+<section class="what">
+<h2>What it does</h2>
+<dl>
+<div><dt>Shares by QR code</dt><dd>Your partner scans a code on your screen, and the account is on both phones. The code works once, for 10 minutes. Up to 5 phones can share an account.</dd></div>
+<div><dt>Works without a connection</dt><dd>Changes wait on your phone and reach the others when you are online again.</dd></div>
+<div><dt>Backs up, locked</dt><dd>Save a password-protected file or, on Android, turn on encrypted backup to your own Google Drive. You need your password or recovery code to open it.</dd></div>
+<div><dt>Reads and writes spreadsheets</dt><dd>Import an .xlsx file you already keep, and export your entries whenever you want.</dd></div>
+<div><dt>Opens only for you</dt><dd>It asks for your fingerprint, face or PIN, and hides your amounts in the app switcher.</dd></div>
+</dl>
+</section>
+<section class="where">
+<h2>Where your accounts are</h2>
+<div class="scroll" tabindex="0" role="region" aria-label="Where your accounts are">
+<table>
+<thead><tr><th scope="col">Place</th><th scope="col">When</th><th scope="col">Who can read it</th></tr></thead>
+<tbody>
+<tr><th scope="row">Your phone</th><td data-label="When">Always, encrypted</td><td data-label="Who can read it">You</td></tr>
+<tr><th scope="row">Our server</th><td data-label="When">Only accounts you share, encrypted on your phone first</td><td data-label="Who can read it">Only the phones that share the account</td></tr>
+<tr><th scope="row">Your Google Drive</th><td data-label="When">Only on Android and only if you turn on this backup, encrypted on your phone first</td><td data-label="Who can read it">Only someone with your recovery code</td></tr>
+</tbody>
+</table>
+</div>
+<p>For the Google Drive backup, the Android app asks Google for access to one hidden folder of its own. It cannot see your other files. There is no sign-up, no advertising and no tracking. The <a href="/privacy">privacy policy</a> has the details.</p>
+</section>
+</main>
+<footer>
+<p>Pairwren is made by Smart Extract L.L.C., Prishtinë, Kosovo.</p>
+<p><a href="/privacy">Privacy policy</a> <a href="/support">Support</a> <a href="mailto:contact@smartextract.co">contact@smartextract.co</a></p>
+</footer>
+</body>
+</html>
