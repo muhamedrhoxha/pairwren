@@ -46,7 +46,7 @@ export function Chip({ label, on, radio, onPress }: { label: string; on?: boolea
   );
 }
 
-export function Field({ label, big, ...p }: TextInputProps & { label: string; big?: boolean; ref?: React.Ref<TextInputInstance> }) {
+export function Field({ label, big, ...p }: TextInputProps & { label: string; value: string; big?: boolean; ref?: React.Ref<TextInputInstance> }) {
   const c = useTheme();
   return (
     <View style={{ gap: 6 }}>

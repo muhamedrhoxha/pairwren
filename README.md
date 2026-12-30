@@ -13,12 +13,11 @@ In [Google Cloud Console](https://console.cloud.google.com/):
 1. Create a project and enable the **Google Drive API**.
 2. Set up the OAuth consent screen: type **External**, scope `https://www.googleapis.com/auth/drive.appdata`. Google lists it as non-sensitive:
    it covers one hidden folder of this app, not the user's files.
-3. Create three OAuth client IDs:
-   - **iOS**, with `com.pairwren.app` as the bundle id.
+3. Create two OAuth client IDs. The iPhone app has no Google sign-in for now, so it needs none.
    - **Android**, with `com.pairwren.app` as the package name and the SHA-1 of the signing key (step 2 shows where to get it).
      Its id does not go into the app, but it must exist. You need one per signing key: EAS, local debug, Play App Signing.
    - **Web application**, with no extra settings.
-4. Copy `.env.example` to `.env` and fill in the iOS and Web client ids.
+4. Copy `.env.example` to `.env` and fill in the Web client id.
 
 While the consent screen is in **Testing**, only the test users you list can sign in, and they must sign in again every 7 days.
 Before a release, publish the consent screen. Google checks the name, home page and privacy policy of the app.

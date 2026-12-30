@@ -8,7 +8,6 @@ const SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
 
 GoogleSignin.configure({
   scopes: [SCOPE],
-  iosClientId: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID,
   webClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID,
 });
 
