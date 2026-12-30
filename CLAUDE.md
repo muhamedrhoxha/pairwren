@@ -2,7 +2,7 @@
 
 Simple Android and iOS app for a shared (joint) account. Accounts are kept **on the phone**, in encrypted SQLite.
 Only accounts that someone shares go through a server (`relay/`), which holds encrypted records it cannot read. All others never touch it.
-An optional backup goes to a hidden folder of the user's own Google Drive, encrypted so that neither Google nor the makers of the app can read it.
+An optional backup (Android only for now) goes to a hidden folder of the user's own Google Drive, encrypted so that neither Google nor the makers of the app can read it.
 Goal: as close to zero user data as possible. No analytics, ads or crash trackers.
 Keep it minimal: no categories, budgets, charts, bank connections, receipt photos or reminders. The app is in English only.
 Expo SDK 58, React Native, TypeScript. README.md covers setup, builds and the sheet format.
@@ -19,11 +19,14 @@ Expo SDK 58, React Native, TypeScript. README.md covers setup, builds and the sh
 - Every change to an account in `src/phoneStore.ts` calls `touch`, or the other phones never hear of it. A deleted entry in a shared account stays as an empty row with `gone`.
 - The app reads the open account again after all work with the server, also when it failed (`showArrived` in `App.tsx`): saving an old number would undo another phone's change.
 - The server changes before the app does, and keeps understanding older versions of the app.
+- The privacy policy (`site/privacy.html`) is linked inside the app, and both stores require that. It must stay true: change it before a version that handles data differently.
 - A shared record that cannot be read stops the sync with a message. Never skip it: money would be missing without anyone knowing.
 - The tables in `SHARE_TABLES` hold keys and are never part of a backup. A restored account is separate and not shared.
 - The server address (`EXPO_PUBLIC_RELAY_URL`) is built into the app: it must keep answering as long as anyone uses that version. A new address is added beside it.
 - `quietScanner` in `app.config.ts` takes out the part of Google's QR scanner that sends usage statistics. Check it again when `expo-camera` is updated.
 - Each phone writes its own file in Drive, so two phones with one Google account never write over each other. A phone without accounts sends nothing.
+- The iPhone build must not contain Google's sign-in library: it collects usage data, and Apple's privacy answers say the app does not. It is left out in
+  `react-native.config.js` and under `expo.autolinking.ios` in `package.json`; both are needed.
 - Do not call `revokeAccess`: Google deletes the hidden folder when the app is disconnected, with the backups of the user's other phones.
 - `changes` in the settings table grows in the same transaction as every change. It decides whether a backup is out of date, so every write to an account goes through `change` in `src/phoneStore.ts`, or `take` in `src/shareStore.ts` for what other phones sent.
 - An uploaded backup counts only when Google returns the same size and MD5.
@@ -41,6 +44,7 @@ Expo SDK 58, React Native, TypeScript. README.md covers setup, builds and the sh
 - The app switcher shows no accounts. On Android `hidePreview` in `app.config.ts` writes it into the activity: Android 13 and newer leaves out only
   the stored picture, older versions need FLAG_SECURE, which also blocks screenshots. The switcher first shows the live app, so it is also painted over. On iOS `src/preview.ios.ts` puts a blur over the app. `expo-screen-capture`
   is left out of the Android build (`package.json`), because it would add a permission to detect screenshots.
+- Every text field is a `TextBox`, never React Native's `TextInput`: on iPhone that one loses letters when someone types fast.
 - A restore only adds accounts. The app cannot know whether a shared backup was saved, so it asks.
 - An import only reads the old file. Show what will be left out, and compare the totals after copying.
 - Never commit real people's names, sheet links or amounts. Demo data is invented.

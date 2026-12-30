@@ -6,6 +6,7 @@ export const t = {
   tagline: 'Your joint account, on your phone.',
   intro: 'Encrypted on this phone. We never see your data, and there is nothing to sign up for.',
   start: 'Start', tryDemo: 'Try the demo', leaveDemo: 'Leave the demo',
+  privacy: 'Privacy policy', privacyPage: 'https://pairwren.pages.dev/privacy', // both stores ask for this link inside the app
   currency: 'Currency', currencyFind: 'Search a currency', currencyNone: 'Not chosen', currencyNoMatch: 'No currency matches.', currencyHelp: 'Changes only the sign beside the amounts. Nothing is converted.',
   unlockPrompt: 'Unlock Pairwren', unlock: 'Unlock', lockedTitle: 'Locked',
   brokenTitle: 'Your accounts could not be opened', tryAgain: 'Try again', fresh: 'Start with an empty app', freshSure: 'Yes, start empty',

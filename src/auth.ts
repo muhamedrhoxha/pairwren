@@ -2,6 +2,8 @@
 import { GoogleSignin, isErrorWithCode, statusCodes } from '@react-native-google-signin/google-signin';
 import { AppError } from './book';
 
+/** False on iPhone: see auth.ios.ts. */
+export const canDrive: boolean = true;
 const SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
 
 GoogleSignin.configure({

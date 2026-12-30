@@ -1,6 +1,8 @@
 import React, { createContext, useContext } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, TextInputInstance, TextInputProps, useColorScheme, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInputInstance, TextInputProps, useColorScheme, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { t } from './strings';
+import { TextBox } from './TextBox';
 
 const light = { bg: '#FFFFFF', card: '#EFF3F2', ink: '#10201F', dim: '#536664', line: '#D5DEDC', field: '#0E3B43', onField: '#FFFFFF', onFieldDim: '#B9D0D0', in: '#11714F', out: '#B53A1E', onTone: '#FFFFFF', chosen: '#0E3B43', onChosen: '#FFFFFF' };
 const dark: typeof light = { bg: '#0B1617', card: '#16282A', ink: '#EAF2F1', dim: '#9DB2B0', line: '#294043', field: '#0E3B43', onField: '#FFFFFF', onFieldDim: '#B9D0D0', in: '#5CCB9F', out: '#FF9478', onTone: '#0B1617', chosen: '#B9D0D0', onChosen: '#0B1617' };
@@ -25,6 +27,14 @@ export function Button({ label, onPress, tone = 'field', busy, flex }: { label: 
   );
 }
 
+/** Opens the privacy policy in the browser. Both stores want it inside the app. */
+export const PrivacyLink = () => (
+  <Pressable accessibilityRole="link" accessibilityLabel={t.privacy} onPress={() => { Linking.openURL(t.privacyPage).catch(() => {}); }}
+    style={({ pressed }) => ({ minHeight: 48, justifyContent: 'center', alignItems: 'center', opacity: pressed ? 0.7 : 1 })}>
+    <T size={15} dim style={{ textDecorationLine: 'underline' }}>{t.privacy}</T>
+  </Pressable>
+);
+
 /** A small choice. on: chosen. */
 export function Chip({ label, on, radio, onPress }: { label: string; on?: boolean; radio?: boolean; onPress: () => void }) {
   const c = useTheme();
@@ -41,7 +51,7 @@ export function Field({ label, big, ...p }: TextInputProps & { label: string; bi
   return (
     <View style={{ gap: 6 }}>
       <T size={14} dim>{label}</T>
-      <TextInput accessibilityLabel={label} placeholderTextColor={c.dim} {...p}
+      <TextBox accessibilityLabel={label} placeholderTextColor={c.dim} {...p}
         style={[s.input, { color: c.ink, backgroundColor: c.card, borderColor: c.line }, big && { fontSize: 32, fontWeight: '700', minHeight: 64 }, big && nums]} />
     </View>
   );

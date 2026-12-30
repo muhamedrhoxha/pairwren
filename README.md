@@ -41,7 +41,7 @@ With Android Studio or Xcode installed, `npm run android` and `npm run ios` buil
 
 - **On this phone**: SQLite encrypted with SQLCipher. The random key is in the phone's secure storage (Keystore or Keychain) and never leaves it.
   The app asks for the phone's fingerprint, face or PIN when it opens, and again after a minute in the background.
-- **Google Drive backup** (optional): all accounts are encrypted on the phone and saved in the app's hidden folder in the user's own Drive.
+- **Google Drive backup** (optional, Android only for now, see `src/auth.ios.ts`): all accounts are encrypted on the phone and saved in the app's hidden folder in the user's own Drive.
   A new backup is made about 20 seconds after a change, when the app is left, and when it opens with changes that were not backed up yet.
   A **recovery code** opens it on another phone. Without the code nobody can.
 - **Back up to a file** writes all accounts to one `.pairwren` file, encrypted with a password. It needs no Google account.

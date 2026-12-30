@@ -1,0 +1,93 @@
+/* The colours of the app. The font is the phone's own, so nothing is fetched from anyone. */
+:root {
+  --bg: #fff; --ink: #10201f; --dim: #536664; --line: #d5dedc; --card: #eff3f2; --link: #0e3b43;
+  --teal: #0e3b43; --green: #5ccb9f; --night: #10201f;
+  font-family: ui-rounded, "SF Pro Rounded", "Segoe UI Variable Display", "Segoe UI", Roboto, system-ui, sans-serif;
+  font-size: 18px; line-height: 1.55; color: var(--ink); background: var(--bg);
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0b1617; --ink: #eaf2f1; --dim: #9db2b0; --line: #294043; --card: #16282a; --link: #b9d0d0; }
+}
+* { box-sizing: border-box; margin: 0; }
+html { -webkit-text-size-adjust: 100%; }
+a { color: var(--link); text-underline-offset: .18em; }
+:focus-visible { outline: 3px solid var(--green); outline-offset: 3px; border-radius: 6px; }
+h1, h2 { line-height: 1.12; letter-spacing: -.02em; font-weight: 700; text-wrap: balance; }
+.skip { position: absolute; left: -999px; }
+.skip:focus { left: 1rem; top: 1rem; z-index: 1; background: #fff; color: var(--night); padding: .5rem 1rem; }
+
+.top, .hero, footer { padding-inline: max(1.25rem, calc((100% - 68rem) / 2)); }
+.band, .what, .where { width: min(68rem, 100% - 2.5rem); margin-inline: auto; }
+
+.top { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding-block: 1.1rem; background: var(--teal); }
+.top a { color: #fff; text-decoration: none; }
+.top nav { display: flex; gap: 1.5rem; }
+.top nav a { padding-block: .4rem; }
+.top nav a:hover, .top nav [aria-current] { text-decoration: underline; text-decoration-color: var(--green); text-decoration-thickness: 3px; }
+.brand { display: flex; align-items: center; gap: .6rem; font-weight: 700; font-size: 1.2rem; }
+.mark { display: grid; grid: 1fr 1fr / 1fr 1fr; gap: 3px; width: 1.4rem; height: 1.3rem; }
+.mark i { background: #fff; border-radius: 3px; }
+.mark i:last-child { grid-area: 1 / 2 / 3 / 3; background: var(--green); }
+
+.hero { background: var(--teal); color: #fff; display: grid; grid-template-columns: 1fr 1.1fr; gap: 4rem; align-items: center; padding-block: 3.5rem 5.5rem; }
+.hero h1 { font-size: clamp(2.3rem, 4.6vw, 3.6rem); }
+.hero .lead { margin-top: 1.4rem; color: #d6e4e3; }
+.soon { margin-top: 1.4rem; font-weight: 700; }
+.lead { font-size: 1.2rem; line-height: 1.5; }
+
+/* The icon of the app, as a small working account. */
+.board { display: grid; grid: 1fr 1fr / 1fr 1fr; gap: 1.1rem; min-height: 27rem; }
+.tile { background: #fff; color: var(--night); border-radius: 1.9rem; padding: 1.4rem; display: flex; flex-direction: column; }
+.tile h2 { font-size: 1.05rem; letter-spacing: 0; font-weight: 600; }
+.sum { font-size: clamp(1.7rem, 3.2vw, 2.4rem); font-weight: 700; letter-spacing: -.03em; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.keys { display: flex; gap: .5rem; margin-top: auto; }
+.keys button { flex: 1; min-height: 2.8rem; padding: 0 .3rem; border: 0; border-radius: .9rem; font: inherit; font-weight: 600; background: #e4ebea; color: var(--night); cursor: pointer; touch-action: manipulation; }
+.keys button:hover { background: #d3dedc; }
+.keys button:active { background: var(--green); }
+.keys button:disabled { opacity: .45; cursor: default; }
+.tile :focus-visible { outline-color: var(--teal); }
+.both { grid-area: 1 / 2 / 3 / 3; background: var(--green); }
+.both .sum { font-size: clamp(2.1rem, 4.4vw, 3.3rem); }
+.last { margin-top: auto; line-height: 1.4; }
+
+.band { padding-block: 5rem 4.5rem; display: grid; grid-template-columns: 1fr 1.1fr; gap: 1.5rem 4rem; }
+.band h2, .what h2, .where h2 { font-size: clamp(1.6rem, 3vw, 2.2rem); }
+.what { border-top: 2px solid var(--line); padding-block: 4.5rem; }
+dl { margin-top: 1.8rem; }
+dl div { display: grid; grid-template-columns: 1fr 1.1fr; gap: .3rem 4rem; padding-block: 1.1rem; }
+dt { font-weight: 700; font-size: 1.15rem; }
+dd { color: var(--dim); }
+.where { border-top: 2px solid var(--line); padding-block: 4.5rem 5.5rem; }
+.where > p { max-width: 42rem; margin-top: 1.8rem; }
+.scroll { overflow-x: auto; margin-top: 1.8rem; }
+table { width: 100%; border-collapse: collapse; text-align: left; }
+th, td { padding: .95rem 1.5rem .95rem 0; vertical-align: top; border-bottom: 1px solid var(--line); }
+thead th { color: var(--dim); font-weight: 400; }
+tbody th { white-space: nowrap; }
+
+article { width: min(42rem, 100% - 2.5rem); margin-inline: auto; padding-block: 3.5rem 5rem; }
+article h1 { font-size: clamp(2.1rem, 5vw, 3rem); }
+article h2 { font-size: 1.4rem; margin-top: 2.8rem; }
+article p, article ul, article ol { margin-top: 1rem; }
+article li { margin-top: .5rem; }
+article ul, article ol { padding-left: 1.3rem; }
+code { font-size: .92em; background: var(--card); padding: .1em .35em; border-radius: 5px; overflow-wrap: anywhere; }
+
+footer { background: var(--card); padding-block: 2rem; display: flex; flex-wrap: wrap; justify-content: space-between; gap: .6rem 2rem; font-size: .95rem; }
+footer a { display: inline-block; margin-right: 1.2rem; }
+
+@media (max-width: 54rem) {
+  .hero, .band, dl div { grid-template-columns: 1fr; }
+  .hero { gap: 2.5rem; padding-block: 2rem 3rem; }
+  .band, .what, .where { padding-block: 3.2rem; }
+}
+@media (max-width: 30rem) {
+  .board { gap: .75rem; min-height: 24rem; }
+  .tile { padding: 1.05rem; border-radius: 1.5rem; }
+  .top nav { gap: 1.1rem; }
+  table, tbody, tr, th, td { display: block; }
+  thead { position: absolute; left: -999px; }
+  tbody tr { padding-block: 1rem; border-bottom: 1px solid var(--line); }
+  tbody th, td { border: 0; padding: .1rem 0; }
+  td::before { content: attr(data-label) ": "; color: var(--dim); }
+}

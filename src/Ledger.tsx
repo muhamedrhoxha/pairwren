@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { inPeriod, matches, Period, rangeText } from './find';
 import { formatDate, formatMoney } from './format';
 import { PeriodSheet } from './PeriodSheet';
 import { t } from './strings';
+import { TextBox } from './TextBox';
 import type { Book, Entry, Person } from './book';
 import { Button, MAX, Notice, nums, T, useTheme } from './ui';
 
@@ -79,7 +80,7 @@ export function Ledger({ book, person, showHidden, notice, period, setPeriod, on
         {lines.length > 0 && (
           <View style={{ flexDirection: 'row', gap: 8, marginBottom: 6, marginTop: person && notice ? 16 : 0 }}>
             <View style={[s.find, { flex: 1, backgroundColor: c.card }]}>
-              <TextInput value={search} onChangeText={setSearch} placeholder={t.search} placeholderTextColor={c.dim} accessibilityLabel={t.search} returnKeyType="search"
+              <TextBox value={search} onChangeText={setSearch} placeholder={t.search} placeholderTextColor={c.dim} accessibilityLabel={t.search} returnKeyType="search"
                 style={{ flex: 1, minHeight: 44, paddingLeft: 16, paddingVertical: 0, fontSize: 16, color: c.ink }} />
               {!!search && <Clear label={t.search} color={c.dim} onPress={() => setSearch('')} />}
             </View>
