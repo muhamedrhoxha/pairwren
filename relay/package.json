@@ -2,7 +2,7 @@
   "name": "pairwren-relay",
   "private": true,
   "type": "module",
-  "license": "PolyForm-Noncommercial-1.0.0",
+  "license": "Apache-2.0",
   "scripts": {
     "dev": "wrangler dev --env dev",
     "typecheck": "tsc --noEmit",
