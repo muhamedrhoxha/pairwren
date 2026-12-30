@@ -139,6 +139,7 @@ and sharing between several pretend phones against the real code of the server. 
 
 ## License
 
-Free for personal and other noncommercial use, under the [PolyForm Noncommercial License 1.0.0](LICENSE.md). Commercial use is not allowed.
+Open source under the [Apache License 2.0](LICENSE). Anyone may use, change and share the code, also commercially, if they keep the license and the [notice](NOTICE).
+The license does not cover the name Pairwren or its logo: publish your own version under another name and app id, with your own server.
 
-Copyright 2026 [Muhamed Hoxha](https://muhamedhoxha.com)
+Copyright 2026 [Smart Extract L.L.C.](https://smartextract.co)

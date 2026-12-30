@@ -27,13 +27,16 @@ export function Button({ label, onPress, tone = 'field', busy, flex }: { label: 
   );
 }
 
-/** Opens the privacy policy in the browser. Both stores want it inside the app. */
-export const PrivacyLink = () => (
-  <Pressable accessibilityRole="link" accessibilityLabel={t.privacy} onPress={() => { Linking.openURL(t.privacyPage).catch(() => {}); }}
+/** Opens a page in the browser. */
+export const WebLink = ({ label, page }: { label: string; page: string }) => (
+  <Pressable accessibilityRole="link" accessibilityLabel={label} onPress={() => { Linking.openURL(page).catch(() => {}); }}
     style={({ pressed }) => ({ minHeight: 48, justifyContent: 'center', alignItems: 'center', opacity: pressed ? 0.7 : 1 })}>
-    <T size={15} dim style={{ textDecorationLine: 'underline' }}>{t.privacy}</T>
+    <T size={15} dim style={{ textDecorationLine: 'underline' }}>{label}</T>
   </Pressable>
 );
+
+/** Both stores want the privacy policy inside the app. */
+export const PrivacyLink = () => <WebLink label={t.privacy} page={t.privacyPage} />;
 
 /** A small choice. on: chosen. */
 export function Chip({ label, on, radio, onPress }: { label: string; on?: boolean; radio?: boolean; onPress: () => void }) {

@@ -7,6 +7,8 @@ export const t = {
   intro: 'Encrypted on this phone. We never see your data, and there is nothing to sign up for.',
   start: 'Start', tryDemo: 'Try the demo', leaveDemo: 'Leave the demo',
   privacy: 'Privacy policy', privacyPage: 'https://pairwren.pages.dev/privacy', // both stores ask for this link inside the app
+  about: 'About', madeBy: 'A free, open source app by Smart Extract.', company: 'Need software or a website?', companyPage: 'https://smartextract.co/',
+  source: 'See the source code', sourcePage: 'https://github.com/muhamedrhoxha/pairwren',
   currency: 'Currency', currencyFind: 'Search a currency', currencyNone: 'Not chosen', currencyNoMatch: 'No currency matches.', currencyHelp: 'Changes only the sign beside the amounts. Nothing is converted.',
   unlockPrompt: 'Unlock Pairwren', unlock: 'Unlock', lockedTitle: 'Locked',
   brokenTitle: 'Your accounts could not be opened', tryAgain: 'Try again', fresh: 'Start with an empty app', freshSure: 'Yes, start empty',
